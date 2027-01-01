@@ -20,3 +20,7 @@ python -m http.server -d docs
 ```
 
 Pezzi di Colin M.L. Burnett, dal pacchetto python-chess.
+
+## Prova mosse
+
+Nella pagina di una partita puoi muovere i pezzi da qualsiasi posizione (`docs/prova.js`). Stockfish 17.1 lite gira nel browser, senza server. In `docs/motore/` ci sono [stockfish.js](https://github.com/nmrugg/stockfish.js) (GPL-3.0) e [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause), con le loro licenze.

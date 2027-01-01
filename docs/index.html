@@ -21,7 +21,11 @@ a{color:var(--acc)}h1{font-size:26px;letter-spacing:-.02em;margin:12px 0 2px}h2{
 .conti{display:flex;gap:8px;font-weight:650;font-size:15px}
 .imprecisione{color:var(--imp)}.errore{color:var(--err)}.blunder{color:var(--blu)}.migliore,.ok{color:var(--ok)}
 .testa{display:flex;align-items:center;gap:8px;margin-bottom:8px}.testa button{min-width:44px;height:44px;font-size:26px;text-align:left}
-.testa div{min-width:0}.testa .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:650}
+.testa div{min-width:0;flex:1}.testa #prova{flex:none;min-height:36px;height:auto;font-size:14px;font-weight:600;color:var(--acc);border:1px solid var(--acc);border-radius:8px;padding:0 10px;position:relative}.testa #prova::after{content:"";position:absolute;inset:-5px}
+.prova #prova{background:var(--acc);color:var(--carta)}html.fissa .prova>#graf{display:none}.prova #mosse{margin-top:6px}
+#campo{position:relative}#sc{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#volo{pointer-events:none}
+#promo{position:absolute;inset:0 16px 0 0;z-index:2;display:flex;align-items:center;justify-content:center;pointer-events:none}#promo button{pointer-events:auto;width:21%;background:var(--carta);border:2px solid var(--acc);margin:0 1px;border-radius:8px}#promo svg{display:block;width:100%}
+.lin{display:flex;gap:8px;align-items:baseline}.lin b{flex:none;width:46px}.lin span{min-width:0;white-space:nowrap;overflow-x:auto;scrollbar-width:none;padding:3px 0}.lin span::-webkit-scrollbar{display:none}#testo .lin{margin:2px 0}.testa .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:650}
 #campo{display:grid;grid-template-columns:minmax(0,1fr) 10px;gap:6px}
 #sc{width:100%;display:block;border-radius:4px}
 #barra{background:var(--gn);border-radius:4px;overflow:hidden;position:relative;border:1px solid var(--riga)}#barra i{position:absolute;left:0;right:0;background:var(--gb);transition:height .2s}
@@ -48,8 +52,8 @@ html.fissa #nav{position:static;flex:none}
 </style></head><body>
 <main><section id="lista"></section>
 <section id="gioco" hidden>
- <div class="testa"><button id="indietro" aria-label="Torna alle partite">‹</button><div><div class="n" id="nomi"></div><div class="tenue n" id="info" style="font-weight:400"></div></div></div>
- <div id="campo"><svg id="sc" viewBox="0 0 360 360" role="img" aria-label="Scacchiera"></svg><div id="barra"><i></i></div></div>
+ <div class="testa"><button id="indietro" aria-label="Torna alle partite">‹</button><div><div class="n" id="nomi"></div><div class="tenue n" id="info" style="font-weight:400"></div></div><button id="prova">Prova mosse</button></div>
+ <div id="campo"><div id="promo" hidden></div><svg id="sc" viewBox="0 0 360 360" role="img" aria-label="Scacchiera"></svg><div id="barra"><i></i></div></div>
  <svg id="graf" viewBox="0 0 100 40" preserveAspectRatio="none" aria-label="Grafico del vantaggio"></svg>
  <div id="mosse" aria-label="Mosse"></div>
  <div id="pannello"><div id="mossa"></div><div id="testo" aria-live="polite"></div></div>
@@ -89,11 +93,14 @@ function val(v,w){if(v.mate===0)return v.vince==='b'?'1-0':'0-1';if(v.mate!=null
 // [[lato|uci uci|testo testo]] diventa un bottone per mossa
 function ricco(t){let q=0;return esc(t).replace(/&#91;/g,'[').replace(/\[\[([bn])\|([^|]*)\|([^\]]*)\]\]/g,(_,l,pv,tx)=>{const id=l+pv;
  return tx.split(' ').map((w,i)=>`<button class="mv${vr&&vr.id===id&&vr.i===i+1?' su':''}" data-id="${id}" data-lato="${l}" data-pv="${pv}" data-n="${i+1}">${w}</button>`).join(' ')})}
+function barra(w){const i=$('barra').firstElementChild;i.style.height=(w+1)*50+'%';i.style[G.mio==='n'?'top':'bottom']=0;i.style[G.mio==='n'?'bottom':'top']='auto'}
 function mostra(){
+ $('gioco').classList.toggle('prova',!!an);$('prova').textContent=an?'Esci':'Prova mosse';$('ep').textContent=an?'Annulla':'‹ Errore';$('es').textContent=an?'Migliore':'Errore ›';
+ if(an)return mostraProva();
  const M=G.mosse,m=k?M[k-1]:null,brutta=m&&m.motivi;
- if(vr){let b=leggi(vr.fen);for(let i=0;i<vr.i;i++)b=gioca(b,vr.pv[i]);disegna(b,vr.i?vr.pv[vr.i-1]:null)}
- else disegna(leggi(m?m.fen:G.fen),m&&m.uci,(brutta?freccia(m.meglio.pv[0],'#0b6b62'):'')+(m?bollino(m):''));
- const w=m?m.w:0,i=$('barra').firstElementChild;i.style.height=(w+1)*50+'%';i.style[G.mio==='n'?'top':'bottom']=0;i.style[G.mio==='n'?'bottom':'top']='auto';
+ if(vr){let b=leggi(vr.fen);for(let i=0;i<vr.i;i++)b=gioca(b,vr.pv[i]);disegna(b,vr.i?vr.pv[vr.i-1]:null,segniScacchiera())}
+ else disegna(leggi(m?m.fen:G.fen),m&&m.uci,(brutta&&!scelta?freccia(m.meglio.pv[0],'#0b6b62'):'')+(m?bollino(m):'')+segniScacchiera());
+ barra(m?m.w:0);
  const L=M.length||1,P=M.map((x,j)=>`${(j+1)/L*100},${20-x.w*19}`).join(' ');
  $('graf').innerHTML=`<polygon fill="var(--gb)" points="0,40 0,20 ${P} 100,40"/><line x1="0" x2="100" y1="20" y2="20" stroke="var(--tenue)" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".5"/>`+
   M.map((x,j)=>x.lato===G.mio&&(x.g==='errore'||x.g==='blunder')?`<line x1="${(j+1)/L*100}" x2="${(j+1)/L*100}" y1="34" y2="40" stroke="var(--${x.g==='errore'?'err':'blu'})" stroke-width="3" vector-effect="non-scaling-stroke"/>`:'').join('')+
@@ -113,11 +120,11 @@ function mostra(){
  $('mp').disabled=vr?!vr.i:!k;$('ms').disabled=vr?vr.i>=vr.pv.length:k>=M.length;$('ep').disabled=!cerca(-1);$('es').disabled=!cerca(1)}
 function striscia(){$('mosse').innerHTML=G.mosse.map((m,j)=>`<button data-j="${j+1}" aria-label="${m.n} ${esc(m.san)}, ${NG[m.g]}">${m.lato==='b'||!j?`<span class="tenue num">${m.n}${m.lato==='b'?'.':'…'}</span>`:''}${esc(m.san)}${icona(m.g)}</button>`).join('');$('mosse').scrollLeft=0}
 function evidenzia(){const c=$('mosse');c.querySelector('[aria-current]')?.removeAttribute('aria-current');const b=k&&c.children[k-1];if(b){b.setAttribute('aria-current','true');c.scrollLeft=b.offsetLeft-(c.clientWidth-b.offsetWidth)/2}else c.scrollLeft=0}
-$('mosse').onclick=e=>{const b=e.target.closest('[data-j]');if(b){k=+b.dataset.j;vr=null;mostra()}};
+$('mosse').onclick=e=>{if(toccoProva(e))return;scelta=null;const b=e.target.closest('[data-j]');if(b){k=+b.dataset.j;vr=null;mostra()}};
 function cerca(d){for(let j=k+d;j>0&&j<=G.mosse.length;j+=d){const m=G.mosse[j-1];if(m.lato===G.mio&&BRUTTE.includes(m.g))return j}return 0}
-function passo(d){if(vr)vr.i=Math.max(0,Math.min(vr.pv.length,vr.i+d));else k=Math.max(0,Math.min(G.mosse.length,k+d));mostra()}
-function salta(d){const j=cerca(d);if(j){k=j;vr=null;mostra()}}
-$('testo').onclick=e=>{const b=e.target.closest('[data-pv]');if(!b)return;const m=G.mosse[k-1],pv=b.dataset.pv.split(' '),n=+b.dataset.n;
+function passo(d){scelta=null;if(an)return passoProva(d);if(vr)vr.i=Math.max(0,Math.min(vr.pv.length,vr.i+d));else k=Math.max(0,Math.min(G.mosse.length,k+d));mostra()}
+function salta(d){scelta=null;if(an)return d<0?annulla():migliore();const j=cerca(d);if(j){k=j;vr=null;mostra()}}
+$('testo').onclick=e=>{if(toccoProva(e))return;scelta=null;const b=e.target.closest('[data-pv]');if(!b)return;const m=G.mosse[k-1],pv=b.dataset.pv.split(' '),n=+b.dataset.n;
  vr={id:b.dataset.id,pv,i:n,fen:b.dataset.lato===m.lato?(k>1?G.mosse[k-2].fen:G.fen):m.fen};mostra()};
 $('mossa').onclick=e=>{if(e.target.closest('[data-esci]')){vr=null;mostra()}};
 // grafico: conta solo un tocco fermo o un trascinamento chiaramente orizzontale
@@ -146,11 +153,12 @@ async function elenco(){
    '<p class="tenue">I tre numeri sono le tue <span class="imprecisione">imprecisioni</span>, gli <span class="errore">errori</span> e gli <span class="blunder">errori gravi</span>.</p>'}
  $('lista').innerHTML=h}
 $('lista').onclick=e=>{const b=e.target.closest('[data-id]');if(b)location.hash=b.dataset.id};
-async function vai(){const id=location.hash.slice(1);try{
+async function vai(){an=null;scelta=null;motore.cambia();const id=location.hash.slice(1);try{
  if(/^\w+$/.test(id)){G=await json(`data/${id}.json`);k=0;vr=null;$('nomi').textContent=`${G.bianco.nome}${elo(G.bianco)} – ${G.nero.nome}${elo(G.nero)}`;
   $('info').innerHTML=esc([G.risultato,G.apertura].filter(Boolean).join(', '))+(/^https:\/\/lichess\.org\//.test(G.url)?` <a href="${esc(G.url)}">Lichess</a>`:'');document.documentElement.classList.add('fissa');$('lista').hidden=true;$('gioco').hidden=false;striscia();mostra()}
  else{G=null;await elenco()}
  document.documentElement.classList.toggle('fissa',!!G);$('lista').hidden=!!G;$('gioco').hidden=$('nav').hidden=!G;scrollTo(0,0)}
  catch(e){G=null;document.documentElement.classList.remove('fissa');$('gioco').hidden=$('nav').hidden=true;$('lista').hidden=false;$('lista').innerHTML='<h1>Non riesco a caricare i dati</h1><p>Controlla la connessione, poi <a href="./">riprova</a>.</p>'}}
-addEventListener('hashchange',vai);vai();
-</script></body></html>
+</script>
+<script src="prova.js"></script>
+<script>addEventListener('hashchange',vai);vai();</script></body></html>
