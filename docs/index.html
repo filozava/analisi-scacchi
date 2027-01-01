@@ -120,7 +120,15 @@ function salta(d){const j=cerca(d);if(j){k=j;vr=null;mostra()}}
 $('testo').onclick=e=>{const b=e.target.closest('[data-pv]');if(!b)return;const m=G.mosse[k-1],pv=b.dataset.pv.split(' '),n=+b.dataset.n;
  vr={id:b.dataset.id,pv,i:n,fen:b.dataset.lato===m.lato?(k>1?G.mosse[k-2].fen:G.fen):m.fen};mostra()};
 $('mossa').onclick=e=>{if(e.target.closest('[data-esci]')){vr=null;mostra()}};
-$('graf').onpointerdown=$('graf').onpointermove=e=>{if(e.type==='pointermove'&&!e.buttons)return;const r=$('graf').getBoundingClientRect();k=Math.max(0,Math.min(G.mosse.length,Math.round((e.clientX-r.left)/r.width*G.mosse.length)));vr=null;mostra()};
+// grafico: conta solo un tocco fermo o un trascinamento chiaramente orizzontale
+let gr=null;
+function grafico(e){const r=$('graf').getBoundingClientRect(),j=Math.max(0,Math.min(G.mosse.length,Math.round((e.clientX-r.left)/r.width*G.mosse.length)));if(j!==k||vr){k=j;vr=null;mostra()}}
+$('graf').onpointerdown=e=>{gr={x:e.clientX,y:e.clientY,on:false}};
+$('graf').onpointermove=e=>{if(!gr)return;const dx=Math.abs(e.clientX-gr.x),dy=Math.abs(e.clientY-gr.y);
+ if(!gr.on){if(dy>10&&dy>=dx){gr=null;return}if(dx<14||dx<dy*2)return;gr.on=true;$('graf').setPointerCapture(e.pointerId)}
+ grafico(e)};
+$('graf').onpointerup=e=>{if(gr&&!gr.on&&Math.hypot(e.clientX-gr.x,e.clientY-gr.y)<10)grafico(e);gr=null};
+$('graf').onpointercancel=$('graf').onpointerleave=()=>{gr=null};
 $('mp').onclick=()=>passo(-1);$('ms').onclick=()=>passo(1);$('ep').onclick=()=>salta(-1);$('es').onclick=()=>salta(1);$('indietro').onclick=()=>location.hash='';
 addEventListener('keydown',e=>{if(!G)return;if(e.key==='ArrowLeft')passo(-1);if(e.key==='ArrowRight')passo(1)});
 // ---- elenco ----
