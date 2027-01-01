@@ -1,0 +1,440 @@
+/// La pagina web, compilata in WebAssembly.
+///
+/// Non tiene memoria tra una chiamata e l'altra: riceve i dati, lo stato e un'azione, e restituisce
+/// lo stato nuovo e i pezzi di HTML. Il JavaScript in `docs/index.html` fa solo da tramite.
+namespace scacchi
+
+@derive(std.Json)
+pub struct Valutazione { cp: Option<i64> = .None, mate: Option<i64> = .None, vince: str = "" }
+
+@derive(std.Json)
+pub struct MotivoPagina { tag: str, testo: str, certo: bool }
+
+@derive(std.Json)
+pub struct Variazione { san: str = "", desc: str = "", pv: Vec<str> = [], testo: str = "" }
+
+@derive(std.Json)
+pub struct MossaPagina {
+    n: u64
+    lato: str
+    san: str
+    uci: str
+    fen: str
+    v: Valutazione
+    w: f64
+    g: str
+    fase: str
+    desc: str
+    motivi: Vec<MotivoPagina> = []
+    meglio: Option<Variazione> = .None
+    punizione: Option<Variazione> = .None
+}
+
+@derive(std.Json)
+pub struct Conta { imprecisione: u64, errore: u64, blunder: u64 }
+
+@derive(std.Json)
+pub struct Voce {
+    id: str
+    data: Option<i64> = .None
+    velocita: str
+    bianco: Giocatore
+    nero: Giocatore
+    risultato: str
+    apertura: str
+    url: str
+    mio: str
+    conta: Conta
+}
+
+@derive(std.Json)
+pub struct PartitaPagina {
+    id: str
+    data: Option<i64> = .None
+    velocita: str
+    bianco: Giocatore
+    nero: Giocatore
+    risultato: str
+    apertura: str
+    url: str
+    mio: str
+    conta: Conta
+    fen: str
+    mosse: Vec<MossaPagina>
+}
+
+@derive(std.Json)
+pub struct Elenco { utente: str, partite: Vec<Voce>, tag: Vec<(str, u64)>, fasi: Map<str, u64> }
+
+/// Dove si trova chi guarda: la mossa `k` e, se sta seguendo una variante, quale e fin dove.
+pub struct Stato {
+    k: u64
+    lato: str
+    n: u64
+    pv: str
+}
+
+fn Stato.testo(s: Stato) -> str { "${s.k}|${s.lato}|${s.n}|${s.pv}" }
+fn Stato.in_variante(s: Stato) -> bool { !s.pv.is_empty() }
+fn fermo(k: u64) -> Stato { Stato { k, lato: "", n: 0, pv: "" } }
+
+fn leggi_stato(t: str) -> Stato {
+    let c = t.split("|")
+    if c.len() != 4 { return fermo(0) }
+    Stato { k: std.num.parse_u64(c[0]) ?? 0, lato: c[1].clone(), n: std.num.parse_u64(c[2]) ?? 0, pv: c[3].clone() }
+}
+
+fn esc(s: str) -> str {
+    s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
+}
+
+fn brutta(g: str) -> bool { g == "imprecisione" || g == "errore" || g == "blunder" }
+
+fn nome_giudizio(g: str) -> str {
+    match g { "migliore" => "Mossa migliore", "ok" => "Buona mossa", "imprecisione" => "Imprecisione", "errore" => "Errore", _ => "Errore grave" }
+}
+
+// ---------- azioni ----------
+
+/// La prossima mossa sbagliata di chi guarda, avanti o indietro; 0 se non c'e'.
+fn cerca(p: PartitaPagina, k: u64, avanti: bool) -> u64 {
+    let j = k
+    loop {
+        if avanti { j += 1 } else if j > 0 { j -= 1 }
+        if j == 0 || j > p.mosse.len() { return 0 }
+        if p.mosse[j - 1].lato == p.mio && brutta(p.mosse[j - 1].g) { return j }
+    }
+}
+
+fn esegui_azione(p: PartitaPagina, s: Stato, azione: str) -> Stato {
+    let c = azione.split(":")
+    let arg = if c.len() > 1 { c[1].clone() } else { "" }
+    let fine = p.mosse.len()
+    match c[0] {
+        "passo" => {
+            let limite = if s.in_variante() { s.pv.split(" ").len() } else { fine }
+            let ora = if s.in_variante() { s.n } else { s.k }
+            let poi = if arg == "1" { std.num.min(ora + 1, limite) } else if ora > 0 { ora - 1 } else { 0 }
+            if s.in_variante() { Stato { k: s.k, lato: s.lato.clone(), n: poi, pv: s.pv.clone() } } else { fermo(poi) }
+        }
+        "salta" => {
+            let j = cerca(p, s.k, arg == "1")
+            fermo(if j > 0 { j } else { s.k })
+        }
+        "vai" => fermo(std.num.min(std.num.parse_u64(arg) ?? 0, fine))
+        "grafico" => fermo((std.num.parse_u64(arg) ?? 0) * fine / 1000)
+        "variante" if c.len() == 4 => Stato { k: s.k, lato: arg, n: std.num.parse_u64(c[2]) ?? 1, pv: c[3].clone() }
+        "esci" => fermo(s.k)
+        _ => Stato { k: std.num.min(s.k, fine), lato: s.lato.clone(), n: s.n, pv: s.pv.clone() }
+    }
+}
+
+// ---------- scacchiera ----------
+
+fn xy(s: u64, girata: bool) -> (i64, i64) {
+    let f = colonna(s)
+    let r = riga(s)
+    if girata { ((7 - f).to_i64() * 45, r.to_i64() * 45) } else { (f.to_i64() * 45, (7 - r).to_i64() * 45) }
+}
+
+fn colore_giudizio(g: str) -> str {
+    match g { "migliore" => "#2c7d4a", "ok" => "#6b8f5e", "imprecisione" => "#2f78b7", "errore" => "#b86a00", _ => "#c2352f" }
+}
+
+/// L'icona di un giudizio, centrata in 0,0 con raggio 10.
+fn segno(g: str) -> str {
+    let dentro: str = if g == "migliore" {
+        "<path fill=\"#fff\" d=\"M0-6.4 1.9-2.1 6.5-1.7 3 1.4 4 6 0 3.5-4 6-3 1.4-6.5-1.7-1.9-2.1Z\"/>"
+    } else if g == "ok" {
+        "<path fill=\"none\" stroke=\"#fff\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M-4.5.3-1.3 3.6 4.7-3.4\"/>"
+    } else {
+        let gl = if g == "imprecisione" { "?!" } else if g == "errore" { "?" } else { "??" }
+        "<text y=\"4.6\" text-anchor=\"middle\" font-size=\"13\" font-weight=\"800\" letter-spacing=\"-.5\" fill=\"#fff\" font-family=\"system-ui,sans-serif\">$gl</text>"
+    }
+    "<circle r=\"10\" fill=\"${colore_giudizio(g)}\" stroke=\"#fff\" stroke-width=\"1.2\"/>$dentro"
+}
+
+fn icona(g: str) -> str { "<svg class=\"ico\" viewBox=\"-11 -11 22 22\" aria-hidden=\"true\">${segno(g)}</svg>" }
+
+fn freccia(m: Mossa, girata: bool) -> str {
+    let (ax, ay) = xy(m.da, girata)
+    let (bx, by) = xy(m.a, girata)
+    let dx = (bx - ax).to_f64()
+    let dy = (by - ay).to_f64()
+    let d = std.f64.hypot(dx, dy)
+    if d == 0.0 { return "" }
+    let gradi = std.f64.atan2(dy, dx) * 180.0 / std.f64.PI
+    // disegnata in orizzontale e poi ruotata
+    let lungo = d.to_i64()
+    "<g transform=\"translate(${ax + 22} ${ay + 22}) rotate(${gradi.to_i64()})\" fill=\"#0b6b62\" opacity=\".8\"><path d=\"M10-3.5H${lungo - 15}V-10L${lungo} 0 ${lungo - 15} 10V3.5H10Z\"/></g>"
+}
+
+fn casa_svg(s: u64, girata: bool, evidente: bool) -> str {
+    let (x, y) = xy(s, girata)
+    let scura = (colonna(s) + riga(s)) % 2 == 0
+    let out = "<rect x=\"$x\" y=\"$y\" width=\"45\" height=\"45\" fill=\"var(--${if scura { "scura" } else { "chiara" }})\"/>"
+    if evidente { out.push("<rect x=\"$x\" y=\"$y\" width=\"45\" height=\"45\" fill=\"#e2b93b\" opacity=\".55\"/>") }
+    let col = if scura { "#f3f6f2" } else { "#3f625e" }
+    let f = colonna(s)
+    if y == 315 { out.push("<text x=\"${x + 42}\" y=\"357\" font-size=\"9\" text-anchor=\"end\" fill=\"$col\">${LETTERE[f..f + 1]}</text>") }
+    if x == 0 { out.push("<text x=\"2\" y=\"${y + 10}\" font-size=\"9\" fill=\"$col\">${riga(s) + 1}</text>") }
+    out
+}
+
+fn disegna(p: Pos, ultima: Option<Mossa>, girata: bool) -> str {
+    let out = ""
+    for s in 0..64 {
+        let evidente = if ultima is .Some(m) { m.da == s || m.a == s } else { false }
+        out.push(casa_svg(s, girata, evidente))
+    }
+    for s in 0..64 {
+        if p.c[s] == 0 { continue }
+        let (x, y) = xy(s, girata)
+        let l = lettera(tipo(p.c[s]))
+        out.push("<use href=\"#${if p.c[s] < 8 { "b" } else { "n" }}$l\" x=\"$x\" y=\"$y\"/>")
+    }
+    out
+}
+
+// ---------- testo ----------
+
+/// Il vantaggio come lo si scrive in Italia: +1,1 oppure +M3.
+fn vantaggio(v: Valutazione) -> str {
+    if v.mate is .Some(m) {
+        if m == 0 { return if v.vince == "b" { "1-0" } else { "0-1" } }
+        return if m > 0 { "+M$m" } else { "−M${-m}" }
+    }
+    let cp = v.cp ?? 0
+    let a = ((if cp < 0 { -cp } else { cp }) + 5) / 10
+    let segno = if a == 0 { "" } else if cp > 0 { "+" } else { "−" }
+    "$segno${a / 10},${a % 10}"
+}
+
+/// [[lato|uci uci|testo testo]] diventa un bottone per mossa.
+fn ricco(t: str, s: Stato) -> str {
+    let out = ""
+    let at: u64 = 0
+    loop {
+        let i = t.find_from("[[", at) ?? t.len()
+        out.push(esc(t[at..i].clone()))
+        if i >= t.len() { return out }
+        let fine = t.find_from("]]", i) ?? t.len()
+        if fine >= t.len() { return out }
+        let interno: str = t[i + 2..fine].clone()
+        let parti = interno.split("|")
+        if parti.len() == 3 {
+            let parole = parti[2].split(" ")
+            for j in 0..parole.len() {
+                if j > 0 { out.push(" ") }
+                let su = if s.lato == parti[0] && s.pv == parti[1] && s.n == j + 1 { " su" } else { "" }
+                out.push("<button class=\"mv$su\" data-az=\"variante:${esc(parti[0])}:${j + 1}:${esc(parti[1])}\">${esc(parole[j])}</button>")
+            }
+        }
+        at = fine + 2
+    }
+}
+
+fn spiegazione(p: PartitaPagina, s: Stato) -> str {
+    if s.k == 0 { return "<p class=\"tenue\">Scorri le mosse, o salta direttamente ai tuoi errori.</p>" }
+    let m = p.mosse[s.k - 1]
+    let out = if m.desc.is_empty() { "" } else { "<p>${esc(m.desc)}</p>" }
+    if m.motivi.len() == 0 { return out }
+    if m.lato != p.mio { out.push("<p class=\"tenue\">Mossa dell’avversario: le spiegazioni sono dal suo punto di vista.</p>") }
+    let avversario = if m.lato == "b" { "n" } else { "b" }
+    let mostrata = false
+    for x in m.motivi {
+        if x.testo.contains("[[$avversario|") { mostrata = true }
+        let nota = if x.certo || x.tag == "non chiaro" { "" } else { "<small>Motivo probabile</small>" }
+        out.push("<p class=\"mot ${if x.certo { "certo" } else { "" }}\">${ricco(x.testo, s)}$nota</p>")
+    }
+    if m.meglio is .Some(b) {
+        out.push("<p><strong>Meglio:</strong> ${ricco(b.testo, s)}")
+        if b.desc.len() > 1 {
+            out.push("<br><span class=\"tenue\">${esc(b.san)}: ${std.text.ascii_lower_str(b.desc[0..1].clone())}${esc(b.desc[1..b.desc.len()].clone())}</span>")
+        }
+        out.push("</p>")
+    }
+    if !mostrata && m.punizione is .Some(r) { out.push("<p><strong>Risposta:</strong> ${ricco(r.testo, s)}</p>") }
+    out
+}
+
+fn titolo(p: PartitaPagina, s: Stato) -> str {
+    if s.k == 0 { return "Posizione iniziale" }
+    let m = p.mosse[s.k - 1]
+    let destra = if s.in_variante() { "<button data-az=\"esci\" class=\"esci\">Torna alla partita</button>" } else { "<span class=\"num\">${vantaggio(m.v)}</span>" }
+    "<span>${m.n}${if m.lato == "b" { "." } else { "…" }} ${esc(m.san)}</span><small class=\"${m.g}\">${icona(m.g)} ${nome_giudizio(m.g)}</small>$destra"
+}
+
+fn grafico(p: PartitaPagina, k: u64) -> str {
+    let n = std.num.max(p.mosse.len(), 1)
+    let punti = ""
+    let tacche = ""
+    for j in 0..p.mosse.len() {
+        let m = p.mosse[j]
+        let x = (j + 1) * 1000 / n
+        punti.push(" $x,${(200.0 - m.w * 190.0).to_i64()}")
+        if m.lato == p.mio && (m.g == "errore" || m.g == "blunder") {
+            tacche.push("<line x1=\"$x\" x2=\"$x\" y1=\"340\" y2=\"400\" stroke=\"var(--${if m.g == "errore" { "err" } else { "blu" }})\" stroke-width=\"3\" vector-effect=\"non-scaling-stroke\"/>")
+        }
+    }
+    let qui = k * 1000 / n
+    "<polygon fill=\"var(--gb)\" points=\"0,400 0,200$punti 1000,400\"/><line x1=\"0\" x2=\"1000\" y1=\"200\" y2=\"200\" stroke=\"var(--tenue)\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\" opacity=\".5\"/>$tacche<line x1=\"$qui\" x2=\"$qui\" y1=\"0\" y2=\"400\" stroke=\"var(--acc)\" stroke-width=\"2\" vector-effect=\"non-scaling-stroke\"/>"
+}
+
+fn striscia(p: PartitaPagina, k: u64) -> str {
+    let out = ""
+    for j in 0..p.mosse.len() {
+        let m = p.mosse[j]
+        let num = if m.lato == "b" { "<span class=\"tenue num\">${m.n}.</span>" } else if j == 0 { "<span class=\"tenue num\">${m.n}…</span>" } else { "" }
+        let ora = if j + 1 == k { " aria-current=\"true\"" } else { "" }
+        out.push("<button data-az=\"vai:${j + 1}\"$ora aria-label=\"${m.n} ${esc(m.san)}, ${nome_giudizio(m.g)}\">$num${esc(m.san)}${icona(m.g)}</button>")
+    }
+    out
+}
+
+fn con_elo(g: Giocatore) -> str { if g.elo is .Some(e) { "${esc(g.nome)} ($e)" } else { esc(g.nome) } }
+
+fn barra(w: f64, girata: bool) -> str {
+    "<i style=\"height:${((w + 1.0) * 50.0).to_i64()}%;${if girata { "top" } else { "bottom" }}:0\"></i>"
+}
+
+/// Le parti della pagina di una partita, nell'ordine che si aspetta `docs/index.html`.
+fn vista_partita(p: PartitaPagina, s: Stato) -> Vec<str> fails { FenErrato, MossaErrata } {
+    let girata = p.mio == "n"
+    let qui = if s.k > 0 { p.mosse[s.k - 1].fen.clone() } else { p.fen.clone() }
+    let prima = if s.k > 1 { p.mosse[s.k - 2].fen.clone() } else { p.fen.clone() }
+    let tavola = ""
+    let limite = p.mosse.len()
+    let ora = s.k
+    if s.in_variante() && s.k > 0 {
+        let b = da_fen(if s.lato == p.mosse[s.k - 1].lato { prima } else { qui })?
+        let pv = s.pv.split(" ")
+        let ultima: Option<Mossa> = .None
+        for i in 0..std.num.min(s.n, pv.len()) {
+            let m = da_uci(pv[i])?
+            b.gioca(m)
+            ultima = .Some(m)
+        }
+        tavola = disegna(b, ultima, girata)
+        limite = pv.len()
+        ora = s.n
+    } else if s.k > 0 {
+        let m = p.mosse[s.k - 1]
+        let u = da_uci(m.uci)?
+        tavola = disegna(da_fen(qui)?, .Some(u), girata)
+        if m.motivi.len() > 0 {
+            if m.meglio is .Some(x) { if x.pv.len() > 0 { tavola.push(freccia(da_uci(x.pv[0])?, girata)) } }
+        }
+        let (x, y) = xy(u.a, girata)
+        tavola.push("<g transform=\"translate(${std.num.min(x + 42, 349)} ${std.num.max(y + 4, 11)})\">${segno(m.g)}</g>")
+    } else {
+        tavola = disegna(da_fen(qui)?, .None, girata)
+    }
+    let info = esc(if p.apertura.is_empty() { p.risultato.clone() } else { "${p.risultato}, ${p.apertura}" })
+    if p.url.starts_with("https://lichess.org/") { info.push(" <a href=\"${esc(p.url)}\">Lichess</a>") }
+    let spenti = ""
+    for x in [cerca(p, s.k, false) == 0, ora == 0, ora >= limite, cerca(p, s.k, true) == 0] { spenti.push(if x { "1" } else { "0" }) }
+    [
+        s.testo()
+        "${con_elo(p.bianco)} – ${con_elo(p.nero)}"
+        info
+        tavola
+        barra(if s.k > 0 { p.mosse[s.k - 1].w } else { 0.0 }, girata)
+        grafico(p, s.k)
+        striscia(p, s.k)
+        titolo(p, s)
+        spiegazione(p, s)
+        spenti
+    ]
+}
+
+// ---------- elenco ----------
+
+fn giorno(ms: i64, minuti: i64) -> str {
+    let d = std.time.civil_from_days((ms / 1000 + minuti * 60) / 86400)
+    let mesi = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"]
+    let mese: u64 = d.month.to_u64()
+    "${d.day.to_u64()} ${mesi[mese - 1]}"
+}
+
+fn vista_elenco(e: Elenco, minuti: i64) -> str {
+    let out = "<h1>Le partite di ${esc(e.utente)}</h1>"
+    if e.partite.len() == 0 {
+        out.push("<p class=\"tenue\">Ancora nessuna partita. Su GitHub apri Actions, scegli “Analizza partite” e premi Run workflow.</p>")
+        return out
+    }
+    let massimo: u64 = 0
+    for x in e.tag { if x.0 != "non chiaro" && x.1 > massimo { massimo = x.1 } }
+    if massimo > 0 {
+        out.push("<h2>Dove sbagli più spesso</h2>")
+        let messi: u64 = 0
+        for x in e.tag {
+            if x.0 == "non chiaro" || messi == 6 { continue }
+            messi += 1
+            out.push("<div class=\"barra\"><span>${esc(maiusc(x.0))}</span><i style=\"width:${x.1 * 100 / massimo}%\"></i><b class=\"num\">${x.1}</b></div>")
+        }
+    }
+    out.push("<h2>Partite</h2>")
+    for p in e.partite {
+        let bianco = p.mio == "b"
+        let (classe, esito) = if p.risultato == "*" { ("", "–") } else if p.risultato == "½-½" { ("", "Patta") }
+            else if (p.risultato == "1-0") == bianco { ("v", "Vinta") } else { ("p", "Persa") }
+        let note: Vec<str> = []
+        if p.data is .Some(ms) { note.push(giorno(ms, minuti)) }
+        if !p.velocita.is_empty() { note.push(esc(p.velocita)) }
+        if !p.apertura.is_empty() { note.push(esc(p.apertura)) }
+        let c = p.conta
+        out.push("<button class=\"partita\" data-az=\"apri:${esc(p.id)}\"><strong class=\"$classe\">$esito</strong><span style=\"min-width:0\"><span class=\"n\">${con_elo(if bianco { p.nero } else { p.bianco })}</span><span class=\"tenue n\">${std.text.join(note, ", ")}</span></span><span class=\"conti num\" aria-label=\"${c.imprecisione} imprecisioni, ${c.errore} errori, ${c.blunder} errori gravi\"><span class=\"imprecisione\">${c.imprecisione}</span><span class=\"errore\">${c.errore}</span><span class=\"blunder\">${c.blunder}</span></span></button>")
+    }
+    out.push("<p class=\"tenue\">I tre numeri sono le tue <span class=\"imprecisione\">imprecisioni</span>, gli <span class=\"errore\">errori</span> e gli <span class=\"blunder\">errori gravi</span>.</p>")
+    out
+}
+
+// ---------- confine con il browser ----------
+
+/// Copia il testo in `uscita` e ne restituisce la lunghezza, 0 se non ci sta.
+fn consegna(testo: str, mut uscita: [u8]) -> u32 {
+    if testo.len() > uscita.len() { return 0 }
+    for i in 0..testo.len() { uscita[i] = testo.byte(i) }
+    testo.len().to_u32()
+}
+
+/// `testa` e' "stato\nazione"; le parti in uscita sono separate dal byte 30. 0 vuol dire errore.
+@export("pagina_partita")
+pub fn pagina_partita(dati: [u8], testa: [u8], mut uscita: [u8]) -> u32 {
+    let parti: Vec<str> = try {
+        let righe = std.text.from_utf8_slice(testa)?.split("\n")
+        let p: PartitaPagina = std.json.decode_bytes(dati)?
+        let s = esegui_azione(p, leggi_stato(righe[0]), if righe.len() > 1 { righe[1].clone() } else { "" })
+        vista_partita(p, s)?
+    } catch {
+        _ => []
+    }
+    consegna(std.text.join(parti, "\u{1e}"), mut uscita)
+}
+
+@export("pagina_elenco")
+pub fn pagina_elenco(dati: [u8], minuti: i32, mut uscita: [u8]) -> u32 {
+    let html = try { vista_elenco(std.json.decode_bytes<Elenco>(dati)?, minuti.to_i64()) } catch { _ => "" }
+    consegna(html, mut uscita)
+}
+
+/// Tiene insieme le due funzioni esportate: il modulo contiene solo cio' che parte da qui.
+@export("pagina_radice")
+pub fn pagina_radice(chiave: u32) -> u32 {
+    let uno: [u8; 1] = [0]
+    let fuori: [u8; 1] = [0]
+    if chiave == 7 { pagina_partita(uno, uno, mut fuori) + pagina_elenco(uno, 0, mut fuori) } else { 1 }
+}
+
+test "scrive il vantaggio all'italiana" {
+    assert vantaggio(Valutazione { cp: .Some(105) }) == "+1,1"
+    assert vantaggio(Valutazione { cp: .Some(-31) }) == "−0,3"
+    assert vantaggio(Valutazione { mate: .Some(-4) }) == "−M4"
+}
+
+test "le mosse nel testo diventano bottoni" {
+    let h = ricco("Meglio [[n|g8h6 b2b3|9...Ch6 10.b3]].", Stato { k: 3, lato: "n", n: 2, pv: "g8h6 b2b3" })
+    assert h.starts_with("Meglio <button class=\"mv\" data-az=\"variante:n:1:g8h6 b2b3\">9...Ch6</button> <button class=\"mv su\"")
+    assert ricco("<b>", fermo(0)) == "&lt;b&gt;"
+}

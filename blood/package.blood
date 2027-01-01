@@ -1,0 +1,8 @@
+/// Analisi delle partite Lichess con Stockfish e regole scritte a mano.
+Package {
+    name: "scacchi"
+    version: "0.1.0"
+    entry: "scacchi.main"
+    caps: [.Fs, .Process, .Env, .Stdio]
+    ffi: Ffi { symbols: ["pagina_*"] }
+}

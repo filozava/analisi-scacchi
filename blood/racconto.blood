@@ -1,0 +1,139 @@
+/// Dai dati del motore ai JSON che legge la pagina.
+namespace scacchi
+
+fn t(s: str) -> str { std.json.encode(s) }
+
+fn lista(v: Vec<str>) -> str { "[${std.text.join(v, ",")}]" }
+
+fn intero(x: Option<i64>) -> str { if x is .Some(n) { "$n" } else { "null" } }
+
+/// Un numero tra -1 e 1 con tre decimali.
+fn millesimi(x: f64) -> str {
+    let n = (x * 1000.0 + (if x < 0.0 { -0.5 } else { 0.5 })).to_i64()
+    let a = if n < 0 { -n } else { n }
+    let out = if n < 0 { "-" } else { "" }
+    out.push("${a / 1000}.")
+    let d = a % 1000
+    if d < 100 { out.push("0") }
+    if d < 10 { out.push("0") }
+    out.push("$d")
+    out
+}
+
+fn fase(p: Pos) -> str {
+    let n: u64 = 0
+    for s in 0..64 { if p.tipo_in(s) != 0 && p.tipo_in(s) != PEDONE && p.tipo_in(s) != RE { n += 1 } }
+    if n <= 6 { "finale" } else if p.numero <= 10 { "apertura" } else { "mediogioco" }
+}
+
+pub struct Racconto {
+    json: str
+    lato_bianco: bool
+    giudizio: str
+    fase: str
+    tag: str
+}
+
+fn linee(l: Vec<Linea>) -> Vec<Variante> fails { MossaErrata } {
+    let out: Vec<Variante> = []
+    for x in l { out.push(x.leggi()?) }
+    out
+}
+
+fn dieci(pv: Vec<Mossa>) -> str {
+    let out: Vec<str> = []
+    for i in 0..std.num.min(pv.len(), 10) { out.push(t(pv[i].uci())) }
+    lista(out)
+}
+
+fn ribalta(x: Option<i64>, segno: i64) -> Option<i64> { if x is .Some(n) { .Some(n * segno) } else { .None } }
+
+/// Racconta ogni mossa: giudizio, descrizione e, se e' un errore, i motivi.
+pub fn racconta(p: Partita) -> Vec<Racconto> fails { MossaErrata, FenErrato } {
+    let out: Vec<Racconto> = []
+    let b = da_fen(p.fen)?
+    for i in 0..p.mosse.len() {
+        let m = da_uci(p.mosse[i])?
+        let prima = b
+        let lp = linee(p.posizioni[i])?
+        let ld = linee(p.posizioni[i + 1])?
+        b.gioca(m)
+        let matto = b.matto()
+        let segno: i64 = if b.bianco { 1 } else { -1 }
+        let v = if ld.len() > 0 { "{\"cp\":${intero(ribalta(ld[0].cp, segno))},\"mate\":${intero(ribalta(ld[0].mate, segno))}}" }
+            else if matto { "{\"cp\":null,\"mate\":0,\"vince\":\"${if prima.bianco { "b" } else { "n" }}\"}" }
+            else { "{\"cp\":0,\"mate\":null}" }
+        let fin = if ld.len() > 0 { ld[0].chance() } else if matto { -1.0 } else { 0.0 }
+        let g = if m == lp[0].pv[0] { "migliore" } else { giudizio(lp[0].chance() + fin) }
+        let campi: Vec<str> = [
+            "\"n\":${prima.numero}"
+            "\"lato\":${t(if prima.bianco { "b" } else { "n" })}"
+            "\"san\":${t(prima.san(m))}"
+            "\"uci\":${t(p.mosse[i])}"
+            "\"fen\":${t(b.fen())}"
+            "\"v\":$v"
+            "\"w\":${millesimi(fin * segno.to_f64())}"
+            "\"g\":${t(g)}"
+            "\"fase\":${t(fase(prima))}"
+            "\"desc\":${t(descrivi(prima, m))}"
+        ]
+        let tag = ""
+        if g != "migliore" && g != "ok" {
+            let best = lp[0].pv.clone()
+            let risposta: Vec<Mossa> = if ld.len() > 0 { ld[0].pv.clone() } else { [] }
+            let x = Contesto { prima, mossa: m, dopo: b, io: prima.bianco, migliore: best, risposta, linee_prima: lp, linee_dopo: ld }
+            let motivi: Vec<str> = []
+            for k in spiega(x) {
+                if tag.is_empty() { tag = k.tag.clone() }
+                motivi.push("{\"tag\":${t(k.tag)},\"testo\":${t(k.testo)},\"certo\":${k.certo}}")
+            }
+            campi.push("\"motivi\":${lista(motivi)}")
+            campi.push("\"meglio\":{\"san\":${t(prima.san(x.migliore[0]))},\"desc\":${t(descrivi(prima, x.migliore[0]))},\"pv\":${dieci(x.migliore)},\"testo\":${t(linea_san(prima, x.migliore, 6))}}")
+            if x.risposta.len() > 0 {
+                campi.push("\"punizione\":{\"pv\":${dieci(x.risposta)},\"testo\":${t(linea_san(b, x.risposta, 6))}}")
+            }
+        }
+        out.push(Racconto { json: "{${std.text.join(campi, ",")}}", lato_bianco: prima.bianco, giudizio: g, fase: fase(prima), tag })
+    }
+    out
+}
+
+fn persona(g: Giocatore) -> str { "{\"nome\":${t(g.nome)},\"elo\":${intero(g.elo)},\"diff\":${intero(g.diff)}}" }
+
+/// L'intestazione comune all'elenco e alla singola partita, senza graffe.
+pub fn testata(p: Partita, utente: str, mosse: Vec<Racconto>) -> str {
+    let mio_nero = std.text.eq_ignore_ascii_case(p.nero.nome, utente)
+    let n = [0u64, 0, 0]
+    for m in mosse {
+        if m.lato_bianco == mio_nero { continue }
+        if m.giudizio == "imprecisione" { n[0] += 1 } else if m.giudizio == "errore" { n[1] += 1 } else if m.giudizio == "blunder" { n[2] += 1 }
+    }
+    "\"id\":${t(p.id)},\"data\":${intero(p.data)},\"velocita\":${t(p.velocita)},\"bianco\":${persona(p.bianco)},\"nero\":${persona(p.nero)},\"risultato\":${t(p.risultato)},\"apertura\":${t(p.apertura)},\"url\":${t(p.url)},\"mio\":\"${if mio_nero { "n" } else { "b" }}\",\"conta\":{\"imprecisione\":${n[0]},\"errore\":${n[1]},\"blunder\":${n[2]}}"
+}
+
+pub struct Conteggi { voci: Vec<(str, u64)> }
+
+pub fn Conteggi.aggiungi(mut c: Conteggi, nome: str) {
+    for i in 0..c.voci.len() {
+        if c.voci[i].0 == nome {
+            c.voci[i].1 += 1
+            return
+        }
+    }
+    c.voci.push((nome.clone(), 1))
+}
+
+/// Come coppie ["nome",numero], dalla piu' frequente.
+pub fn Conteggi.coppie(c: Conteggi) -> str {
+    let v = c.voci.clone()
+    v.sort_by { a, b => if a.1 == b.1 { a.0.cmp(b.0) } else { b.1.cmp(a.1) } }
+    let out: Vec<str> = []
+    for x in v { out.push("[${t(x.0)},${x.1}]") }
+    lista(out)
+}
+
+pub fn Conteggi.oggetto(c: Conteggi) -> str {
+    let out: Vec<str> = []
+    for x in c.voci { out.push("${t(x.0)}:${x.1}") }
+    "{${std.text.join(out, ",")}}"
+}
