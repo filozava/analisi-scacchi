@@ -35,6 +35,15 @@ a{color:var(--acc)}h1{font-size:26px;letter-spacing:-.02em;margin:12px 0 2px}h2{
 .linee button.su{background:var(--acc);color:var(--carta)}
 #nav{position:fixed;bottom:0;left:0;right:0;background:var(--carta);border-top:1px solid var(--riga);padding-bottom:env(safe-area-inset-bottom)}
 #nav div{max-width:560px;margin:auto;display:grid;grid-template-columns:1.3fr 1fr 1fr 1.3fr}#nav button{height:56px;font-size:24px}#nav .t{font-size:14px;font-weight:600;color:var(--acc)}#nav button:disabled{opacity:.3}
+/* vista partita: schermo fisso, scorre solo il testo */
+html.fissa,html.fissa body{height:100%;overflow:hidden;overscroll-behavior:none}
+html.fissa body{position:fixed;inset:0;height:100vh;height:100dvh;display:flex;flex-direction:column}
+html.fissa main{flex:1;min-height:0;width:100%;padding-bottom:0;padding-top:max(4px,env(safe-area-inset-top))}
+html.fissa #gioco{height:100%;display:flex;flex-direction:column}
+html.fissa #gioco>*{flex:none}html.fissa #gioco>#pannello{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:12px}
+html.fissa .testa{margin-bottom:4px}html.fissa #campo{width:min(100%,50vh);width:min(100%,50dvh);margin:0 auto}
+html.fissa #graf{height:38px;margin:8px 0 4px}html.fissa #mosse{margin-bottom:6px}
+html.fissa #nav{position:static;flex:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <main><section id="lista"></section>
@@ -43,7 +52,7 @@ a{color:var(--acc)}h1{font-size:26px;letter-spacing:-.02em;margin:12px 0 2px}h2{
  <div id="campo"><svg id="sc" viewBox="0 0 360 360" role="img" aria-label="Scacchiera"></svg><div id="barra"><i></i></div></div>
  <svg id="graf" viewBox="0 0 100 40" preserveAspectRatio="none" aria-label="Grafico del vantaggio"></svg>
  <div id="mosse" aria-label="Mosse"></div>
- <div id="mossa"></div><div id="testo" aria-live="polite"></div>
+ <div id="pannello"><div id="mossa"></div><div id="testo" aria-live="polite"></div></div>
 </section></main>
 <nav id="nav" hidden><div><button class="t" id="ep">‹ Errore</button><button id="mp" aria-label="Mossa precedente">‹</button><button id="ms" aria-label="Mossa successiva">›</button><button class="t" id="es">Errore ›</button></div></nav>
 <script src="pezzi.js"></script>
@@ -97,7 +106,7 @@ function mostra(){
     `<button data-l="meglio" class="${vr&&vr.t==='meglio'?'su':''}">Vedi la mossa migliore</button>`+(m.punizione?`<button data-l="punizione" class="${vr&&vr.t==='punizione'?'su':''}">Vedi la risposta</button>`:'')+'</div>';
    if(vr)h+=`<p class="tenue">Variante, mossa ${vr.i} di ${vr.pv.length}. Usa le frecce in basso. <button data-l="esci" style="color:var(--acc);font-weight:600;min-height:44px">Torna alla partita</button></p>`}
   $('testo').innerHTML=h}
- evidenzia();
+ evidenzia();if(!vr)$('pannello').scrollTop=0;
  $('mp').disabled=vr?!vr.i:!k;$('ms').disabled=vr?vr.i>=vr.pv.length:k>=M.length;$('ep').disabled=!cerca(-1);$('es').disabled=!cerca(1)}
 function striscia(){$('mosse').innerHTML=G.mosse.map((m,j)=>`<button data-j="${j+1}" aria-label="${m.n} ${esc(m.san)}, ${NG[m.g]}">${m.lato==='b'||!j?`<span class="tenue num">${m.n}${m.lato==='b'?'.':'…'}</span>`:''}${esc(m.san)}${icona(m.g)}</button>`).join('');$('mosse').scrollLeft=0}
 function evidenzia(){const c=$('mosse');c.querySelector('[aria-current]')?.removeAttribute('aria-current');const b=k&&c.children[k-1];if(b){b.setAttribute('aria-current','true');c.scrollLeft=b.offsetLeft-(c.clientWidth-b.offsetWidth)/2}else c.scrollLeft=0}
@@ -127,9 +136,9 @@ async function elenco(){
 $('lista').onclick=e=>{const b=e.target.closest('[data-id]');if(b)location.hash=b.dataset.id};
 async function vai(){const id=location.hash.slice(1);try{
  if(/^\w+$/.test(id)){G=await json(`data/${id}.json`);k=0;vr=null;$('nomi').textContent=`${G.bianco.nome}${elo(G.bianco)} – ${G.nero.nome}${elo(G.nero)}`;
-  $('info').innerHTML=esc([G.risultato,G.apertura].filter(Boolean).join(', '))+(/^https:\/\/lichess\.org\//.test(G.url)?` <a href="${esc(G.url)}">Lichess</a>`:'');$('lista').hidden=true;$('gioco').hidden=false;striscia();mostra()}
+  $('info').innerHTML=esc([G.risultato,G.apertura].filter(Boolean).join(', '))+(/^https:\/\/lichess\.org\//.test(G.url)?` <a href="${esc(G.url)}">Lichess</a>`:'');document.documentElement.classList.add('fissa');$('lista').hidden=true;$('gioco').hidden=false;striscia();mostra()}
  else{G=null;await elenco()}
- $('lista').hidden=!!G;$('gioco').hidden=$('nav').hidden=!G;scrollTo(0,0)}
- catch(e){G=null;$('gioco').hidden=$('nav').hidden=true;$('lista').hidden=false;$('lista').innerHTML='<h1>Non riesco a caricare i dati</h1><p>Controlla la connessione, poi <a href="./">riprova</a>.</p>'}}
+ document.documentElement.classList.toggle('fissa',!!G);$('lista').hidden=!!G;$('gioco').hidden=$('nav').hidden=!G;scrollTo(0,0)}
+ catch(e){G=null;document.documentElement.classList.remove('fissa');$('gioco').hidden=$('nav').hidden=true;$('lista').hidden=false;$('lista').innerHTML='<h1>Non riesco a caricare i dati</h1><p>Controlla la connessione, poi <a href="./">riprova</a>.</p>'}}
 addEventListener('hashchange',vai);vai();
 </script></body></html>
