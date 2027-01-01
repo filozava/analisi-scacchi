@@ -26,6 +26,9 @@ a{color:var(--acc)}h1{font-size:26px;letter-spacing:-.02em;margin:12px 0 2px}h2{
 #sc{width:100%;display:block;border-radius:4px}
 #barra{background:var(--gn);border-radius:4px;overflow:hidden;position:relative;border:1px solid var(--riga)}#barra i{position:absolute;left:0;right:0;background:var(--gb);transition:height .2s}
 #graf{width:100%;height:58px;display:block;margin:10px 0 12px;background:var(--gn);border:1px solid var(--riga);border-radius:4px;touch-action:pan-y;cursor:pointer}
+.ico{width:20px;height:20px;vertical-align:-4px;flex:none}
+#mosse{display:flex;overflow-x:auto;margin:0 -12px 12px;padding:0 12px;scrollbar-width:none;position:relative}#mosse::-webkit-scrollbar{display:none}
+#mosse button{flex:none;display:flex;align-items:center;gap:5px;min-height:44px;padding:0 9px;border-radius:8px;font-size:15px}#mosse button[aria-current]{background:var(--carta);box-shadow:inset 0 0 0 2px var(--acc);font-weight:650}#mosse .ico{width:17px;height:17px}
 #mossa{font-size:20px;font-weight:700;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}#mossa small{font-size:15px;font-weight:600}#mossa .num{margin-left:auto}
 #testo p{margin:8px 0}.mot{border-left:3px solid var(--riga);padding-left:10px}.mot.certo{border-color:var(--acc)}.mot small{color:var(--tenue);display:block}
 .linee{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.linee button{min-height:44px;padding:0 14px;border:1px solid var(--acc);color:var(--acc);border-radius:8px;font-weight:600;font-size:15px}
@@ -39,13 +42,19 @@ a{color:var(--acc)}h1{font-size:26px;letter-spacing:-.02em;margin:12px 0 2px}h2{
  <div class="testa"><button id="indietro" aria-label="Torna alle partite">‹</button><div><div class="n" id="nomi"></div><div class="tenue n" id="info" style="font-weight:400"></div></div></div>
  <div id="campo"><svg id="sc" viewBox="0 0 360 360" role="img" aria-label="Scacchiera"></svg><div id="barra"><i></i></div></div>
  <svg id="graf" viewBox="0 0 100 40" preserveAspectRatio="none" aria-label="Grafico del vantaggio"></svg>
+ <div id="mosse" aria-label="Mosse"></div>
  <div id="mossa"></div><div id="testo" aria-live="polite"></div>
 </section></main>
 <nav id="nav" hidden><div><button class="t" id="ep">‹ Errore</button><button id="mp" aria-label="Mossa precedente">‹</button><button id="ms" aria-label="Mossa successiva">›</button><button class="t" id="es">Errore ›</button></div></nav>
 <script src="pezzi.js"></script>
 <script>
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const NG={migliore:'Mossa migliore',ok:'Buona mossa',imprecisione:'Imprecisione ?!',errore:'Errore ?',blunder:'Errore grave ??'};
+const NG={migliore:'Mossa migliore',ok:'Buona mossa',imprecisione:'Imprecisione',errore:'Errore',blunder:'Errore grave'};
+const CI={migliore:'#2c7d4a',ok:'#6b8f5e',imprecisione:'#2f78b7',errore:'#b86a00',blunder:'#c2352f'},GL={imprecisione:'?!',errore:'?',blunder:'??'};
+// icona del giudizio, centrata in 0,0 con raggio 10
+function segno(g){return`<circle r="10" fill="${CI[g]}" stroke="#fff" stroke-width="1.2"/>`+(g==='migliore'?'<path fill="#fff" d="M0-6.4 1.9-2.1 6.5-1.7 3 1.4 4 6 0 3.5-4 6-3 1.4-6.5-1.7-1.9-2.1Z"/>':g==='ok'?'<path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M-4.5.3-1.3 3.6 4.7-3.4"/>':`<text y="4.6" text-anchor="middle" font-size="13" font-weight="800" letter-spacing="-.5" fill="#fff" font-family="system-ui,sans-serif">${GL[g]}</text>`)}
+const icona=g=>`<svg class="ico" viewBox="-11 -11 22 22" aria-hidden="true">${segno(g)}</svg>`;
+function bollino(m){const[x,y]=xy(sq(m.uci.slice(2)));return`<g transform="translate(${Math.min(x+42,349)} ${Math.max(y+4,11)})">${segno(m.g)}</g>`}
 const BRUTTE=['imprecisione','errore','blunder'];
 let G=null,k=0,vr=null;
 // ---- scacchiera ----
@@ -71,7 +80,7 @@ function val(v,w){if(v.mate===0)return v.vince==='b'?'1-0':'0-1';if(v.mate!=null
 function mostra(){
  const M=G.mosse,m=k?M[k-1]:null,brutta=m&&m.motivi;
  if(vr){let b=leggi(vr.fen);for(let i=0;i<vr.i;i++)b=gioca(b,vr.pv[i]);disegna(b,vr.i?vr.pv[vr.i-1]:null)}
- else disegna(leggi(m?m.fen:G.fen),m&&m.uci,brutta?freccia(m.meglio.pv[0],'#0b6b62'):'');
+ else disegna(leggi(m?m.fen:G.fen),m&&m.uci,(brutta?freccia(m.meglio.pv[0],'#0b6b62'):'')+(m?bollino(m):''));
  const w=m?m.w:0,i=$('barra').firstElementChild;i.style.height=(w+1)*50+'%';i.style[G.mio==='n'?'top':'bottom']=0;i.style[G.mio==='n'?'bottom':'top']='auto';
  const L=M.length||1,P=M.map((x,j)=>`${(j+1)/L*100},${20-x.w*19}`).join(' ');
  $('graf').innerHTML=`<polygon fill="var(--gb)" points="0,40 0,20 ${P} 100,40"/><line x1="0" x2="100" y1="20" y2="20" stroke="var(--tenue)" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".5"/>`+
@@ -79,7 +88,7 @@ function mostra(){
   `<line x1="${k/L*100}" x2="${k/L*100}" y1="0" y2="40" stroke="var(--acc)" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
  if(!m){$('mossa').textContent='Posizione iniziale';$('testo').innerHTML='<p class="tenue">Scorri le mosse, o salta direttamente ai tuoi errori.</p>'}
  else{
-  $('mossa').innerHTML=`<span>${m.n}${m.lato==='b'?'.':'…'} ${esc(m.san)}</span><small class="${m.g}">${NG[m.g]}</small><span class="num">${val(m.v)}</span>`;
+  $('mossa').innerHTML=`<span>${m.n}${m.lato==='b'?'.':'…'} ${esc(m.san)}</span><small class="${m.g}">${icona(m.g)} ${NG[m.g]}</small><span class="num">${val(m.v)}</span>`;
   let h=m.desc?`<p>${esc(m.desc)}</p>`:'';
   if(brutta){
    if(m.lato!==G.mio)h+='<p class="tenue">Mossa dell’avversario: le spiegazioni sono dal suo punto di vista.</p>';
@@ -88,7 +97,11 @@ function mostra(){
     `<button data-l="meglio" class="${vr&&vr.t==='meglio'?'su':''}">Vedi la mossa migliore</button>`+(m.punizione?`<button data-l="punizione" class="${vr&&vr.t==='punizione'?'su':''}">Vedi la risposta</button>`:'')+'</div>';
    if(vr)h+=`<p class="tenue">Variante, mossa ${vr.i} di ${vr.pv.length}. Usa le frecce in basso. <button data-l="esci" style="color:var(--acc);font-weight:600;min-height:44px">Torna alla partita</button></p>`}
   $('testo').innerHTML=h}
+ evidenzia();
  $('mp').disabled=vr?!vr.i:!k;$('ms').disabled=vr?vr.i>=vr.pv.length:k>=M.length;$('ep').disabled=!cerca(-1);$('es').disabled=!cerca(1)}
+function striscia(){$('mosse').innerHTML=G.mosse.map((m,j)=>`<button data-j="${j+1}" aria-label="${m.n} ${esc(m.san)}, ${NG[m.g]}">${m.lato==='b'||!j?`<span class="tenue num">${m.n}${m.lato==='b'?'.':'…'}</span>`:''}${esc(m.san)}${icona(m.g)}</button>`).join('');$('mosse').scrollLeft=0}
+function evidenzia(){const c=$('mosse');c.querySelector('[aria-current]')?.removeAttribute('aria-current');const b=k&&c.children[k-1];if(b){b.setAttribute('aria-current','true');c.scrollLeft=b.offsetLeft-(c.clientWidth-b.offsetWidth)/2}else c.scrollLeft=0}
+$('mosse').onclick=e=>{const b=e.target.closest('[data-j]');if(b){k=+b.dataset.j;vr=null;mostra()}};
 function cerca(d){for(let j=k+d;j>0&&j<=G.mosse.length;j+=d){const m=G.mosse[j-1];if(m.lato===G.mio&&BRUTTE.includes(m.g))return j}return 0}
 function passo(d){if(vr)vr.i=Math.max(0,Math.min(vr.pv.length,vr.i+d));else k=Math.max(0,Math.min(G.mosse.length,k+d));mostra()}
 function salta(d){const j=cerca(d);if(j){k=j;vr=null;mostra()}}
@@ -114,7 +127,7 @@ async function elenco(){
 $('lista').onclick=e=>{const b=e.target.closest('[data-id]');if(b)location.hash=b.dataset.id};
 async function vai(){const id=location.hash.slice(1);try{
  if(/^\w+$/.test(id)){G=await json(`data/${id}.json`);k=0;vr=null;$('nomi').textContent=`${G.bianco.nome}${elo(G.bianco)} – ${G.nero.nome}${elo(G.nero)}`;
-  $('info').innerHTML=esc([G.risultato,G.apertura].filter(Boolean).join(', '))+(/^https:\/\/lichess\.org\//.test(G.url)?` <a href="${esc(G.url)}">Lichess</a>`:'');mostra()}
+  $('info').innerHTML=esc([G.risultato,G.apertura].filter(Boolean).join(', '))+(/^https:\/\/lichess\.org\//.test(G.url)?` <a href="${esc(G.url)}">Lichess</a>`:'');$('lista').hidden=true;$('gioco').hidden=false;striscia();mostra()}
  else{G=null;await elenco()}
  $('lista').hidden=!!G;$('gioco').hidden=$('nav').hidden=!G;scrollTo(0,0)}
  catch(e){G=null;$('gioco').hidden=$('nav').hidden=true;$('lista').hidden=false;$('lista').innerHTML='<h1>Non riesco a caricare i dati</h1><p>Controlla la connessione, poi <a href="./">riprova</a>.</p>'}}
