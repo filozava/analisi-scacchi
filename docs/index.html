@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Scacchi">
+<title>Analisi scacchi</title>
+<style>
+:root{color-scheme:light dark;--fondo:#eef1f0;--carta:#fff;--testo:#17211f;--tenue:#5b6966;--riga:#d5dcda;--chiara:#e3e8e2;--scura:#6f9490;--acc:#0b6b62;--imp:#2f78b7;--err:#b86a00;--blu:#c2352f;--ok:#2c7d4a;--gb:#fafbfa;--gn:#3a4745}
+@media(prefers-color-scheme:dark){:root{--fondo:#121918;--carta:#1b2423;--testo:#e6ecea;--tenue:#9aa9a6;--riga:#2f3b39;--chiara:#c3cdc7;--scura:#557a76;--acc:#62c4b8;--imp:#6db1ea;--err:#eda347;--blu:#f1766f;--ok:#6cc48b;--gb:#cfd8d5;--gn:#34413f}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--fondo);color:var(--testo);font:16px/1.45 system-ui,-apple-system,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:560px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 12px 100px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+a{color:var(--acc)}h1{font-size:26px;letter-spacing:-.02em;margin:12px 0 2px}h2{font-size:18px;margin:26px 0 8px}
+.tenue{color:var(--tenue);font-size:14px}.num{font-variant-numeric:tabular-nums}
+.barra{display:grid;grid-template-columns:minmax(0,1fr) 90px 28px;gap:10px;align-items:center;padding:5px 0;font-size:15px}
+.barra i{height:8px;background:var(--acc);border-radius:4px;display:block}.barra b{text-align:right}
+.partita{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:10px;width:100%;text-align:left;padding:12px 0;border-top:1px solid var(--riga);align-items:center}
+.partita>strong{font-size:17px}.partita .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.v{color:var(--ok)}.p{color:var(--blu)}
+.conti{display:flex;gap:8px;font-weight:650;font-size:15px}
+.imprecisione{color:var(--imp)}.errore{color:var(--err)}.blunder{color:var(--blu)}.migliore,.ok{color:var(--ok)}
+.testa{display:flex;align-items:center;gap:8px;margin-bottom:8px}.testa button{min-width:44px;height:44px;font-size:26px;text-align:left}
+.testa div{min-width:0}.testa .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:650}
+#campo{display:grid;grid-template-columns:minmax(0,1fr) 10px;gap:6px}
+#sc{width:100%;display:block;border-radius:4px}
+#barra{background:var(--gn);border-radius:4px;overflow:hidden;position:relative;border:1px solid var(--riga)}#barra i{position:absolute;left:0;right:0;background:var(--gb);transition:height .2s}
+#graf{width:100%;height:58px;display:block;margin:10px 0 12px;background:var(--gn);border:1px solid var(--riga);border-radius:4px;touch-action:pan-y;cursor:pointer}
+#mossa{font-size:20px;font-weight:700;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}#mossa small{font-size:15px;font-weight:600}#mossa .num{margin-left:auto}
+#testo p{margin:8px 0}.mot{border-left:3px solid var(--riga);padding-left:10px}.mot.certo{border-color:var(--acc)}.mot small{color:var(--tenue);display:block}
+.linee{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.linee button{min-height:44px;padding:0 14px;border:1px solid var(--acc);color:var(--acc);border-radius:8px;font-weight:600;font-size:15px}
+.linee button.su{background:var(--acc);color:var(--carta)}
+#nav{position:fixed;bottom:0;left:0;right:0;background:var(--carta);border-top:1px solid var(--riga);padding-bottom:env(safe-area-inset-bottom)}
+#nav div{max-width:560px;margin:auto;display:grid;grid-template-columns:1.3fr 1fr 1fr 1.3fr}#nav button{height:56px;font-size:24px}#nav .t{font-size:14px;font-weight:600;color:var(--acc)}#nav button:disabled{opacity:.3}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<main><section id="lista"></section>
+<section id="gioco" hidden>
+ <div class="testa"><button id="indietro" aria-label="Torna alle partite">‹</button><div><div class="n" id="nomi"></div><div class="tenue n" id="info" style="font-weight:400"></div></div></div>
+ <div id="campo"><svg id="sc" viewBox="0 0 360 360" role="img" aria-label="Scacchiera"></svg><div id="barra"><i></i></div></div>
+ <svg id="graf" viewBox="0 0 100 40" preserveAspectRatio="none" aria-label="Grafico del vantaggio"></svg>
+ <div id="mossa"></div><div id="testo" aria-live="polite"></div>
+</section></main>
+<nav id="nav" hidden><div><button class="t" id="ep">‹ Errore</button><button id="mp" aria-label="Mossa precedente">‹</button><button id="ms" aria-label="Mossa successiva">›</button><button class="t" id="es">Errore ›</button></div></nav>
+<script src="pezzi.js"></script>
+<script>
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const NG={migliore:'Mossa migliore',ok:'Buona mossa',imprecisione:'Imprecisione ?!',errore:'Errore ?',blunder:'Errore grave ??'};
+const BRUTTE=['imprecisione','errore','blunder'];
+let G=null,k=0,vr=null;
+// ---- scacchiera ----
+const sq=u=>(u.charCodeAt(0)-97)+8*(u.charCodeAt(1)-49);
+function leggi(fen){const b=Array(64).fill(null);fen.split(' ')[0].split('/').forEach((r,i)=>{let f=0;for(const c of r)if(+c)f+=+c;else b[(7-i)*8+f++]=c});return b}
+function gioca(b,u){b=b.slice();const a=sq(u),z=sq(u.slice(2)),p=b[a],l=p.toLowerCase();
+ if(l==='p'&&a%8!==z%8&&!b[z])b[(a>>3)*8+z%8]=null;
+ if(l==='k'&&Math.abs(a-z)===2){const r=a>>3,cor=z>a;b[r*8+(cor?5:3)]=b[r*8+(cor?7:0)];b[r*8+(cor?7:0)]=null}
+ b[z]=u[4]?(p==='P'?u[4].toUpperCase():u[4]):p;b[a]=null;return b}
+function xy(s){const n=G.mio==='n',f=s%8,r=s>>3;return[(n?7-f:f)*45,(n?r:7-r)*45]}
+function freccia(u,c){const[a,b]=xy(sq(u)),[x,y]=xy(sq(u.slice(2))),d=Math.hypot(x-a,y-b),ux=(x-a)/d,uy=(y-b)/d,X=x+22.5,Y=y+22.5,bx=X-ux*15,by=Y-uy*15;
+ return`<g fill="${c}" stroke="${c}" opacity=".8"><line x1="${a+22.5+ux*10}" y1="${b+22.5+uy*10}" x2="${bx}" y2="${by}" stroke-width="7"/><path stroke="none" d="M${X} ${Y}L${bx-uy*10} ${by+ux*10}L${bx+uy*10} ${by-ux*10}Z"/></g>`}
+function disegna(b,ult,fr){let h='';for(let s=0;s<64;s++){const[x,y]=xy(s),sc=(s%8+(s>>3))%2===0;
+  h+=`<rect x="${x}" y="${y}" width="45" height="45" fill="var(--${sc?'scura':'chiara'})"/>`;
+  if(ult&&(s===sq(ult)||s===sq(ult.slice(2))))h+=`<rect x="${x}" y="${y}" width="45" height="45" fill="#e2b93b" opacity=".55"/>`;
+  const col=sc?'#f3f6f2':'#3f625e';
+  if(y===315)h+=`<text x="${x+42}" y="357" font-size="9" text-anchor="end" fill="${col}">${'abcdefgh'[s%8]}</text>`;
+  if(x===0)h+=`<text x="2" y="${y+10}" font-size="9" fill="${col}">${(s>>3)+1}</text>`}
+ b.forEach((p,s)=>{if(p){const[x,y]=xy(s);h+=`<g transform="translate(${x} ${y})">${PEZZI[p]}</g>`}});
+ $('sc').innerHTML=h+(fr||'')}
+// ---- partita ----
+function val(v,w){if(v.mate===0)return v.vince==='b'?'1-0':'0-1';if(v.mate!=null)return(v.mate>0?'+':'−')+'M'+Math.abs(v.mate);const c=v.cp/100;return(c>0?'+':c<0?'−':'')+Math.abs(c).toFixed(1).replace('.',',')}
+function mostra(){
+ const M=G.mosse,m=k?M[k-1]:null,brutta=m&&m.motivi;
+ if(vr){let b=leggi(vr.fen);for(let i=0;i<vr.i;i++)b=gioca(b,vr.pv[i]);disegna(b,vr.i?vr.pv[vr.i-1]:null)}
+ else disegna(leggi(m?m.fen:G.fen),m&&m.uci,brutta?freccia(m.meglio.pv[0],'#0b6b62'):'');
+ const w=m?m.w:0,i=$('barra').firstElementChild;i.style.height=(w+1)*50+'%';i.style[G.mio==='n'?'top':'bottom']=0;i.style[G.mio==='n'?'bottom':'top']='auto';
+ const L=M.length||1,P=M.map((x,j)=>`${(j+1)/L*100},${20-x.w*19}`).join(' ');
+ $('graf').innerHTML=`<polygon fill="var(--gb)" points="0,40 0,20 ${P} 100,40"/><line x1="0" x2="100" y1="20" y2="20" stroke="var(--tenue)" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".5"/>`+
+  M.map((x,j)=>x.lato===G.mio&&(x.g==='errore'||x.g==='blunder')?`<line x1="${(j+1)/L*100}" x2="${(j+1)/L*100}" y1="34" y2="40" stroke="var(--${x.g==='errore'?'err':'blu'})" stroke-width="3" vector-effect="non-scaling-stroke"/>`:'').join('')+
+  `<line x1="${k/L*100}" x2="${k/L*100}" y1="0" y2="40" stroke="var(--acc)" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+ if(!m){$('mossa').textContent='Posizione iniziale';$('testo').innerHTML='<p class="tenue">Scorri le mosse, o salta direttamente ai tuoi errori.</p>'}
+ else{
+  $('mossa').innerHTML=`<span>${m.n}${m.lato==='b'?'.':'…'} ${esc(m.san)}</span><small class="${m.g}">${NG[m.g]}</small><span class="num">${val(m.v)}</span>`;
+  let h=m.desc?`<p>${esc(m.desc)}</p>`:'';
+  if(brutta){
+   if(m.lato!==G.mio)h+='<p class="tenue">Mossa dell’avversario: le spiegazioni sono dal suo punto di vista.</p>';
+   h+=m.motivi.map(x=>`<p class="mot ${x.certo?'certo':''}">${esc(x.testo)}${x.certo||x.tag==='non chiaro'?'':'<small>Motivo probabile</small>'}</p>`).join('');
+   h+=`<p><strong>Meglio ${esc(m.meglio.san)}.</strong> ${esc(m.meglio.desc)}<br><span class="tenue">${esc(m.meglio.testo)}</span></p><div class="linee">`+
+    `<button data-l="meglio" class="${vr&&vr.t==='meglio'?'su':''}">Vedi la mossa migliore</button>`+(m.punizione?`<button data-l="punizione" class="${vr&&vr.t==='punizione'?'su':''}">Vedi la risposta</button>`:'')+'</div>';
+   if(vr)h+=`<p class="tenue">Variante, mossa ${vr.i} di ${vr.pv.length}. Usa le frecce in basso. <button data-l="esci" style="color:var(--acc);font-weight:600;min-height:44px">Torna alla partita</button></p>`}
+  $('testo').innerHTML=h}
+ $('mp').disabled=vr?!vr.i:!k;$('ms').disabled=vr?vr.i>=vr.pv.length:k>=M.length;$('ep').disabled=!cerca(-1);$('es').disabled=!cerca(1)}
+function cerca(d){for(let j=k+d;j>0&&j<=G.mosse.length;j+=d){const m=G.mosse[j-1];if(m.lato===G.mio&&BRUTTE.includes(m.g))return j}return 0}
+function passo(d){if(vr)vr.i=Math.max(0,Math.min(vr.pv.length,vr.i+d));else k=Math.max(0,Math.min(G.mosse.length,k+d));mostra()}
+function salta(d){const j=cerca(d);if(j){k=j;vr=null;mostra()}}
+$('testo').onclick=e=>{const t=e.target.dataset.l;if(!t)return;const m=G.mosse[k-1];
+ if(t==='esci'||vr&&vr.t===t)vr=null;else vr={t,pv:m[t].pv,i:1,fen:t==='punizione'?m.fen:k>1?G.mosse[k-2].fen:G.fen};mostra()};
+$('graf').onpointerdown=$('graf').onpointermove=e=>{if(e.type==='pointermove'&&!e.buttons)return;const r=$('graf').getBoundingClientRect();k=Math.max(0,Math.min(G.mosse.length,Math.round((e.clientX-r.left)/r.width*G.mosse.length)));vr=null;mostra()};
+$('mp').onclick=()=>passo(-1);$('ms').onclick=()=>passo(1);$('ep').onclick=()=>salta(-1);$('es').onclick=()=>salta(1);$('indietro').onclick=()=>location.hash='';
+addEventListener('keydown',e=>{if(!G)return;if(e.key==='ArrowLeft')passo(-1);if(e.key==='ArrowRight')passo(1)});
+// ---- elenco ----
+const json=async u=>{const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw Error(r.status);return r.json()};
+const elo=p=>p.elo?` (${p.elo})`:'';
+async function elenco(){
+ const d=await json('data/index.json'),max=Math.max(1,...d.tag.filter(t=>t[0]!=='non chiaro').map(t=>t[1]));
+ let h=`<h1>Le partite di ${esc(d.utente)}</h1>`;
+ if(!d.partite.length)h+='<p class="tenue">Ancora nessuna partita. Su GitHub apri Actions, scegli “Analizza partite” e premi Run workflow.</p>';
+ else{
+  const t=d.tag.filter(x=>x[0]!=='non chiaro').slice(0,6);
+  if(t.length)h+=`<h2>Dove sbagli più spesso</h2>`+t.map(([n,c])=>`<div class="barra"><span>${esc(n[0].toUpperCase()+n.slice(1))}</span><i style="width:${c/max*100}%"></i><b class="num">${c}</b></div>`).join('');
+  h+='<h2>Partite</h2>'+d.partite.map(p=>{const a=p.mio==='b'?p.nero:p.bianco,v=p.risultato==='½-½'||p.risultato==='*'?'':(p.risultato==='1-0')===(p.mio==='b')?'v':'p';
+   return`<button class="partita" data-id="${esc(p.id)}"><strong class="${v}">${v==='v'?'Vinta':v==='p'?'Persa':p.risultato==='*'?'–':'Patta'}</strong><span style="min-width:0"><span class="n">${esc(a.nome)}${elo(a)}</span><span class="tenue n">${[p.data&&new Date(p.data).toLocaleDateString('it-IT',{day:'numeric',month:'short'}),p.velocita,p.apertura].filter(Boolean).map(esc).join(', ')}</span></span><span class="conti num" aria-label="${p.conta.imprecisione} imprecisioni, ${p.conta.errore} errori, ${p.conta.blunder} errori gravi"><span class="imprecisione">${p.conta.imprecisione}</span><span class="errore">${p.conta.errore}</span><span class="blunder">${p.conta.blunder}</span></span></button>`}).join('')+
+   '<p class="tenue">I tre numeri sono le tue <span class="imprecisione">imprecisioni</span>, gli <span class="errore">errori</span> e gli <span class="blunder">errori gravi</span>.</p>'}
+ $('lista').innerHTML=h}
+$('lista').onclick=e=>{const b=e.target.closest('[data-id]');if(b)location.hash=b.dataset.id};
+async function vai(){const id=location.hash.slice(1);try{
+ if(/^\w+$/.test(id)){G=await json(`data/${id}.json`);k=0;vr=null;$('nomi').textContent=`${G.bianco.nome}${elo(G.bianco)} – ${G.nero.nome}${elo(G.nero)}`;
+  $('info').innerHTML=esc([G.risultato,G.apertura].filter(Boolean).join(', '))+(/^https:\/\/lichess\.org\//.test(G.url)?` <a href="${esc(G.url)}">Lichess</a>`:'');mostra()}
+ else{G=null;await elenco()}
+ $('lista').hidden=!!G;$('gioco').hidden=$('nav').hidden=!G;scrollTo(0,0)}
+ catch(e){G=null;$('gioco').hidden=$('nav').hidden=true;$('lista').hidden=false;$('lista').innerHTML='<h1>Non riesco a caricare i dati</h1><p>Controlla la connessione, poi <a href="./">riprova</a>.</p>'}}
+addEventListener('hashchange',vai);vai();
+</script></body></html>
