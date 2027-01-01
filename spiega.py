@@ -48,6 +48,12 @@ class Contesto:
 # ---------- utilità ----------
 def san(board, mossa): return board.san(mossa).translate(SAN_IT)
 
+def segna(board, mosse, testo):
+    """Mosse cliccabili nella pagina: [[chi muove|mosse uci|testo, una parola per mossa]]."""
+    return f"[[{'b' if board.turn else 'n'}|{' '.join(m.uci() for m in mosse)}|{testo}]]" if mosse else ""
+
+def rif(board, mossa): return segna(board, [mossa], san(board, mossa))
+
 def linea_san(board, pv, n=6):
     b, out = board.copy(stack=False), []
     for i, m in enumerate(pv[:n]):
@@ -55,7 +61,7 @@ def linea_san(board, pv, n=6):
         elif i == 0: out.append(f"{b.fullmove_number}...{san(b, m)}")
         else: out.append(san(b, m))
         b.push(m)
-    return " ".join(out)
+    return segna(board, pv[:n], " ".join(out))
 
 def colore(c): return "Bianco" if c == chess.WHITE else "Nero"
 def pezzo(p, casa): return f"{ARTIC[p]} in {chess.square_name(casa)}"
@@ -201,7 +207,7 @@ def causa_tattica(x, catture, persi):
     poi = [m.to_square for m in x.risposta[2:5:2] if m.from_square == r0.to_square]
     if len(bersagli) >= 2 and any(s in poi for s, _ in bersagli):
         el = " e ".join(pezzo(t, s) for s, t in sorted(bersagli, key=lambda k: -(VAL[k[1]] or 99))[:2])
-        return f"{san(a, r0)} è un attacco doppio: colpisce {el}.", "forchetta"
+        return f"{rif(a, r0)} è un attacco doppio: colpisce {el}.", "forchetta"
     if a.is_capture(r0) and not a.is_en_passant(r0):
         s, p = r0.to_square, a.piece_type_at(r0.to_square)
         # la causa deve coincidere con cio' che si perde davvero nella variante
@@ -220,9 +226,9 @@ def causa_tattica(x, catture, persi):
     for s in prese:
         p = a.piece_at(s)
         if p and p.color == x.io and VAL[p.piece_type] in {VAL[t] for t in persi}:
-            if dopo_r0.is_pinned(x.io, s) : return f"Dopo {san(a, r0)} {pezzo(p.piece_type, s)} è inchiodat{'a' if p.piece_type in FEMM else 'o'} al re.", "inchiodatura"
+            if dopo_r0.is_pinned(x.io, s) : return f"Dopo {rif(a, r0)} {pezzo(p.piece_type, s)} è inchiodat{'a' if p.piece_type in FEMM else 'o'} al re.", "inchiodatura"
             if p.piece_type != chess.PAWN or s in dopo_r0.attacks(r0.to_square):
-                return f"Dopo {san(a, r0)} {pezzo(p.piece_type, s)} è in pericolo.", "minaccia non vista"
+                return f"Dopo {rif(a, r0)} {pezzo(p.piece_type, s)} è in pericolo.", "minaccia non vista"
     return "", "tattica"
 
 def articola(p): return {"il": "l ", "la": "lla ", "l'": "ll'"}[ARTIC[p][:2]] + NOME[p]
@@ -273,7 +279,7 @@ def r_sviluppo(x):
     altre = [l["pv"][0] for l in x.linee_prima if sviluppa(x.prima, l["pv"][0]) and chance(l) > giocata + 0.05]
     if not altre: return []
     re = " e il re è ancora al centro" if x.dopo.king(x.io) == (chess.E1 if x.io else chess.E8) else ""
-    return [Motivo("sviluppo", f"Hai ancora {fermi} pezzi leggeri fermi{re}: era meglio sviluppare, per esempio con {san(x.prima, altre[0])}.",
+    return [Motivo("sviluppo", f"Hai ancora {fermi} pezzi leggeri fermi{re}: era meglio sviluppare, per esempio con {rif(x.prima, altre[0])}.",
                    x.migliore[0] in altre, 42 if x.migliore[0] in altre else 30)]
 
 def r_tempo(x):
@@ -285,7 +291,7 @@ def r_tempo(x):
     if p in (chess.PAWN, chess.KING) or x.dopo.is_capture(r0) or VAL[att] >= VAL[p]: return []
     b = x.dopo.copy(stack=False); b.push(r0)
     if s not in b.attacks(r0.to_square): return []
-    return [Motivo("tempo perso", f"{san(x.dopo, r0)} attacca subito {pezzo(p, s)}, che deve muoversi di nuovo.", True, 44)]
+    return [Motivo("tempo perso", f"{rif(x.dopo, r0)} attacca subito {pezzo(p, s)}, che deve muoversi di nuovo.", True, 44)]
 
 def r_struttura(x):
     out = []
