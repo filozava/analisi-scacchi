@@ -32,7 +32,7 @@ a{color:var(--acc)}h1{font-size:26px;letter-spacing:-.02em;margin:12px 0 2px}h2{
 #mossa{font-size:20px;font-weight:700;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}#mossa small{font-size:15px;font-weight:600}#mossa .num{margin-left:auto}
 #testo p{margin:8px 0}.mot{border-left:3px solid var(--riga);padding-left:10px}.mot.certo{border-color:var(--acc)}.mot small{color:var(--tenue);display:block}
 .mv{border:1px solid var(--acc);color:var(--acc);border-radius:6px;padding:2px 7px;margin:2px 0;font-weight:600;font-size:15px;line-height:1.5;position:relative}.mv::after{content:"";position:absolute;inset:-5px -2px}.mv.su{background:var(--acc);color:var(--carta)}
-#mossa{position:sticky;top:0;background:var(--fondo);z-index:1;padding-bottom:2px}#mossa .esci{margin-left:auto;font-size:15px;font-weight:600;color:var(--acc);min-height:32px}
+#mossa{position:sticky;top:0;background:var(--fondo);z-index:1;padding-bottom:2px}#mossa [data-esci]{margin-left:auto;font-size:15px;font-weight:600;color:var(--acc);min-height:32px}
 #nav{position:fixed;bottom:0;left:0;right:0;background:var(--carta);border-top:1px solid var(--riga);padding-bottom:env(safe-area-inset-bottom)}
 #nav div{max-width:560px;margin:auto;display:grid;grid-template-columns:1.3fr 1fr 1fr 1.3fr}#nav button{height:56px;font-size:24px}#nav .t{font-size:14px;font-weight:600;color:var(--acc)}#nav button:disabled{opacity:.3}
 /* vista partita: schermo fisso, scorre solo il testo */
@@ -46,41 +46,103 @@ html.fissa #graf{height:38px;margin:8px 0 4px}html.fissa #mosse{margin-bottom:6p
 html.fissa #nav{position:static;flex:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
-<!-- Pezzi: Colin M.L. Burnett (GFDL / BSD / GPL), dal pacchetto python-chess -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="nB"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.354.49-2.323.47-3-.5 1.354-1.94 3-2 3-2zm6-4c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2zM25 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0z" fill="#000" stroke-linecap="butt"/><path d="M17.5 26h10M15 30h15m-7.5-14.5v5M20 18h5" stroke="#fff" stroke-linejoin="miter"/></g></g><g id="nK"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 11.63V6" stroke-linejoin="miter"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" fill="#000" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z" fill="#000"/><path d="M20 8h5" stroke-linejoin="miter"/><path d="M32 29.5s8.5-4 6.03-9.65C34.15 14 25 18 22.5 24.5l.01 2.1-.01-2.1C20 18 9.906 14 6.997 19.85c-2.497 5.65 4.853 9 4.853 9M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0" stroke="#fff"/></g></g><g id="nN"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M 22,10 C 32.5,11 38.5,18 38,39 L 15,39 C 15,30 25,32.5 23,18" style="fill:#000000; stroke:#000000;"/><path d="M 24,18 C 24.38,20.91 18.45,25.37 16,27 C 13,29 13.18,31.34 11,31 C 9.958,30.06 12.41,27.96 11,28 C 10,28 11.19,29.23 10,30 C 9,30 5.997,31 6,26 C 6,24 12,14 12,14 C 12,14 13.89,12.1 14,10.5 C 13.27,9.506 13.5,8.5 13.5,7.5 C 14.5,6.5 16.5,10 16.5,10 L 18.5,10 C 18.5,10 19.28,8.008 21,7 C 22,7 22,10 22,10" style="fill:#000000; stroke:#000000;"/><path d="M 9.5 25.5 A 0.5 0.5 0 1 1 8.5,25.5 A 0.5 0.5 0 1 1 9.5 25.5 z" style="fill:#ececec; stroke:#ececec;"/><path d="M 15 15.5 A 0.5 1.5 0 1 1 14,15.5 A 0.5 1.5 0 1 1 15 15.5 z" transform="matrix(0.866,0.5,-0.5,0.866,9.693,-5.173)" style="fill:#ececec; stroke:#ececec;"/><path d="M 24.55,10.4 L 24.1,11.85 L 24.6,12 C 27.75,13 30.25,14.49 32.5,18.75 C 34.75,23.01 35.75,29.06 35.25,39 L 35.2,39.5 L 37.45,39.5 L 37.5,39 C 38,28.94 36.62,22.15 34.25,17.66 C 31.88,13.17 28.46,11.02 25.06,10.5 L 24.55,10.4 z " style="fill:#ececec; stroke:none;"/></g></g><g id="nP"><g><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#000" stroke="#000" stroke-width="1.5" stroke-linecap="round"/></g></g><g id="nQ"><g fill="#000" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g fill="#000" stroke="none"><circle cx="6" cy="12" r="2.75"/><circle cx="14" cy="9" r="2.75"/><circle cx="22.5" cy="8" r="2.75"/><circle cx="31" cy="9" r="2.75"/><circle cx="39" cy="12" r="2.75"/></g><path d="M9 26c8.5-1.5 21-1.5 27 0l2.5-12.5L31 25l-.3-14.1-5.2 13.6-3-14.5-3 14.5-5.2-13.6L14 25 6.5 13.5 9 26zM9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z" stroke-linecap="butt"/><path d="M11 38.5a35 35 1 0 0 23 0" fill="none" stroke-linecap="butt"/><path d="M11 29a35 35 1 0 1 23 0M12.5 31.5h20M11.5 34.5a35 35 1 0 0 22 0M10.5 37.5a35 35 1 0 0 24 0" fill="none" stroke="#fff"/></g></g><g id="nR"><g fill="#000" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 39h27v-3H9v3zM12.5 32l1.5-2.5h17l1.5 2.5h-20zM12 36v-4h21v4H12z" stroke-linecap="butt"/><path d="M14 29.5v-13h17v13H14z" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M14 16.5L11 14h23l-3 2.5H14zM11 14V9h4v2h5V9h5v2h5V9h4v5H11z" stroke-linecap="butt"/><path d="M12 35.5h21M13 31.5h19M14 29.5h17M14 16.5h17M11 14h23" fill="none" stroke="#fff" stroke-width="1" stroke-linejoin="miter"/></g></g><g id="bB"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g fill="#fff" stroke-linecap="butt"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.354.49-2.323.47-3-.5 1.354-1.94 3-2 3-2zM15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2zM25 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0z"/></g><path d="M17.5 26h10M15 30h15m-7.5-14.5v5M20 18h5" stroke-linejoin="miter"/></g></g><g id="bK"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 11.63V6M20 8h5" stroke-linejoin="miter"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" fill="#fff" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z" fill="#fff"/><path d="M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0"/></g></g><g id="bN"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M 22,10 C 32.5,11 38.5,18 38,39 L 15,39 C 15,30 25,32.5 23,18" style="fill:#ffffff; stroke:#000000;"/><path d="M 24,18 C 24.38,20.91 18.45,25.37 16,27 C 13,29 13.18,31.34 11,31 C 9.958,30.06 12.41,27.96 11,28 C 10,28 11.19,29.23 10,30 C 9,30 5.997,31 6,26 C 6,24 12,14 12,14 C 12,14 13.89,12.1 14,10.5 C 13.27,9.506 13.5,8.5 13.5,7.5 C 14.5,6.5 16.5,10 16.5,10 L 18.5,10 C 18.5,10 19.28,8.008 21,7 C 22,7 22,10 22,10" style="fill:#ffffff; stroke:#000000;"/><path d="M 9.5 25.5 A 0.5 0.5 0 1 1 8.5,25.5 A 0.5 0.5 0 1 1 9.5 25.5 z" style="fill:#000000; stroke:#000000;"/><path d="M 15 15.5 A 0.5 1.5 0 1 1 14,15.5 A 0.5 1.5 0 1 1 15 15.5 z" transform="matrix(0.866,0.5,-0.5,0.866,9.693,-5.173)" style="fill:#000000; stroke:#000000;"/></g></g><g id="bP"><g><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linecap="round"/></g></g><g id="bQ"><g fill="#fff" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0zM24.5 7.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0zM41 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0zM16 8.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0zM33 9a2 2 0 1 1-4 0 2 2 0 1 1 4 0z"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-14V25L7 14l2 12zM9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z" stroke-linecap="butt"/><path d="M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0" fill="none"/></g></g><g id="bR"><g fill="#fff" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5" stroke-linecap="butt"/><path d="M34 14l-3 3H14l-3-3"/><path d="M31 17v12.5H14V17" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M31 29.5l1.5 2.5h-20l1.5-2.5"/><path d="M11 14h23" fill="none" stroke-linejoin="miter"/></g></g></defs></svg>
 <main><section id="lista"></section>
 <section id="gioco" hidden>
- <div class="testa"><button data-az="casa" aria-label="Torna alle partite">‹</button><div><div class="n" id="nomi"></div><div class="tenue n" id="info" style="font-weight:400"></div></div></div>
- <div id="campo"><svg id="sc" viewBox="0 0 360 360" role="img" aria-label="Scacchiera"></svg><div id="barra"></div></div>
- <svg id="graf" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-label="Grafico del vantaggio"></svg>
+ <div class="testa"><button id="indietro" aria-label="Torna alle partite">‹</button><div><div class="n" id="nomi"></div><div class="tenue n" id="info" style="font-weight:400"></div></div></div>
+ <div id="campo"><svg id="sc" viewBox="0 0 360 360" role="img" aria-label="Scacchiera"></svg><div id="barra"><i></i></div></div>
+ <svg id="graf" viewBox="0 0 100 40" preserveAspectRatio="none" aria-label="Grafico del vantaggio"></svg>
  <div id="mosse" aria-label="Mosse"></div>
  <div id="pannello"><div id="mossa"></div><div id="testo" aria-live="polite"></div></div>
 </section></main>
-<nav id="nav" hidden><div><button class="t" id="ep" data-az="salta:-1">‹ Errore</button><button id="mp" data-az="passo:-1" aria-label="Mossa precedente">‹</button><button id="ms" data-az="passo:1" aria-label="Mossa successiva">›</button><button class="t" id="es" data-az="salta:1">Errore ›</button></div></nav>
-<script type="module">
-// Solo il tramite con il browser: la logica e l'HTML sono in pagina.blood, compilata in pagina.wasm.
-const $=i=>document.getElementById(i),PARTI=['nomi','info','sc','barra','graf','mosse','mossa','testo'],GRANDE=1<<20;
-const cod=new TextEncoder,dec=new TextDecoder;
-let W,dati=null,stato='';
-async function avvia(){const r=await fetch('pagina.wasm',{cache:'no-cache'});if(!r.ok)throw Error(r.status);W=(await WebAssembly.instantiate(await r.arrayBuffer(),{})).instance.exports;W.__wasm_call_ctors?.()}
-// passa dei byte a una funzione e ne legge il testo di risposta
-function chiama(f,...arg){const presi=[],a=[];const posto=n=>{const p=W.blood_alloc(n,16)>>>0;if(!p)throw Error('memoria');presi.push([p,n]);return p};
- for(const x of arg)if(typeof x==='number')a.push(x);else{const p=posto(x.length||1);new Uint8Array(W.memory.buffer).set(x,p);a.push(p,x.length)}
- const u=posto(GRANDE),n=f(...a,u,GRANDE)>>>0,t=dec.decode(new Uint8Array(W.memory.buffer,u,n));
- for(const[p,k]of presi)W.blood_free(p,k);if(!n)throw Error('dati non validi');return t}
-function fai(az){const p=chiama(W.pagina_partita,dati,cod.encode(stato+'\n'+az)).split('\x1e'),fermo=p[0].endsWith('|');
- stato=p[0];PARTI.forEach((id,i)=>$(id).innerHTML=p[i+1]);
- ['ep','mp','ms','es'].forEach((id,i)=>$(id).disabled=p[9][i]==='1');
- if(fermo)$('pannello').scrollTop=0;
- const c=$('mosse'),b=c.querySelector('[aria-current]');c.scrollLeft=b?b.offsetLeft-(c.clientWidth-b.offsetWidth)/2:0}
-const leggi=async u=>{const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw Error(r.status);return new Uint8Array(await r.arrayBuffer())};
-function mostra(partita){document.documentElement.classList.toggle('fissa',partita);$('lista').hidden=partita;$('gioco').hidden=$('nav').hidden=!partita}
-async function vai(){const id=location.hash.slice(1);try{if(!W)await avvia();
- if(/^\w+$/.test(id)){dati=await leggi(`data/${id}.json`);stato='';mostra(true);fai('')}
- else{const e=await leggi('data/index.json');dati=null;$('lista').innerHTML=chiama(W.pagina_elenco,e,-new Date().getTimezoneOffset());mostra(false)}scrollTo(0,0)}
- catch(e){console.error(e);W=dati=null;mostra(false);$('lista').innerHTML='<h1>Non riesco a caricare i dati</h1><p>Controlla la connessione, poi <a href="./">riprova</a>.</p>'}}
-addEventListener('click',e=>{const az=e.target.closest('[data-az]')?.dataset.az;if(!az)return;if(az==='casa')location.hash='';else if(az.startsWith('apri:'))location.hash=az.slice(5);else fai(az)});
-$('graf').onpointerdown=$('graf').onpointermove=e=>{if(e.type==='pointermove'&&!e.buttons)return;const r=$('graf').getBoundingClientRect();fai('grafico:'+Math.max(0,Math.min(1000,Math.round((e.clientX-r.left)/r.width*1000))))};
-addEventListener('keydown',e=>{if(dati&&e.key==='ArrowLeft')fai('passo:-1');if(dati&&e.key==='ArrowRight')fai('passo:1')});
+<nav id="nav" hidden><div><button class="t" id="ep">‹ Errore</button><button id="mp" aria-label="Mossa precedente">‹</button><button id="ms" aria-label="Mossa successiva">›</button><button class="t" id="es">Errore ›</button></div></nav>
+<script src="pezzi.js"></script>
+<script>
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const NG={migliore:'Mossa migliore',ok:'Buona mossa',imprecisione:'Imprecisione',errore:'Errore',blunder:'Errore grave'};
+const CI={migliore:'#2c7d4a',ok:'#6b8f5e',imprecisione:'#2f78b7',errore:'#b86a00',blunder:'#c2352f'},GL={imprecisione:'?!',errore:'?',blunder:'??'};
+// icona del giudizio, centrata in 0,0 con raggio 10
+function segno(g){return`<circle r="10" fill="${CI[g]}" stroke="#fff" stroke-width="1.2"/>`+(g==='migliore'?'<path fill="#fff" d="M0-6.4 1.9-2.1 6.5-1.7 3 1.4 4 6 0 3.5-4 6-3 1.4-6.5-1.7-1.9-2.1Z"/>':g==='ok'?'<path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M-4.5.3-1.3 3.6 4.7-3.4"/>':`<text y="4.6" text-anchor="middle" font-size="13" font-weight="800" letter-spacing="-.5" fill="#fff" font-family="system-ui,sans-serif">${GL[g]}</text>`)}
+const icona=g=>`<svg class="ico" viewBox="-11 -11 22 22" aria-hidden="true">${segno(g)}</svg>`;
+function bollino(m){const[x,y]=xy(sq(m.uci.slice(2)));return`<g transform="translate(${Math.min(x+42,349)} ${Math.max(y+4,11)})">${segno(m.g)}</g>`}
+const BRUTTE=['imprecisione','errore','blunder'];
+let G=null,k=0,vr=null;
+// ---- scacchiera ----
+const sq=u=>(u.charCodeAt(0)-97)+8*(u.charCodeAt(1)-49);
+function leggi(fen){const b=Array(64).fill(null);fen.split(' ')[0].split('/').forEach((r,i)=>{let f=0;for(const c of r)if(+c)f+=+c;else b[(7-i)*8+f++]=c});return b}
+function gioca(b,u){b=b.slice();const a=sq(u),z=sq(u.slice(2)),p=b[a],l=p.toLowerCase();
+ if(l==='p'&&a%8!==z%8&&!b[z])b[(a>>3)*8+z%8]=null;
+ if(l==='k'&&Math.abs(a-z)===2){const r=a>>3,cor=z>a;b[r*8+(cor?5:3)]=b[r*8+(cor?7:0)];b[r*8+(cor?7:0)]=null}
+ b[z]=u[4]?(p==='P'?u[4].toUpperCase():u[4]):p;b[a]=null;return b}
+function xy(s){const n=G.mio==='n',f=s%8,r=s>>3;return[(n?7-f:f)*45,(n?r:7-r)*45]}
+function freccia(u,c){const[a,b]=xy(sq(u)),[x,y]=xy(sq(u.slice(2))),d=Math.hypot(x-a,y-b),ux=(x-a)/d,uy=(y-b)/d,X=x+22.5,Y=y+22.5,bx=X-ux*15,by=Y-uy*15;
+ return`<g fill="${c}" stroke="${c}" opacity=".8"><line x1="${a+22.5+ux*10}" y1="${b+22.5+uy*10}" x2="${bx}" y2="${by}" stroke-width="7"/><path stroke="none" d="M${X} ${Y}L${bx-uy*10} ${by+ux*10}L${bx+uy*10} ${by-ux*10}Z"/></g>`}
+function disegna(b,ult,fr){let h='';for(let s=0;s<64;s++){const[x,y]=xy(s),sc=(s%8+(s>>3))%2===0;
+  h+=`<rect x="${x}" y="${y}" width="45" height="45" fill="var(--${sc?'scura':'chiara'})"/>`;
+  if(ult&&(s===sq(ult)||s===sq(ult.slice(2))))h+=`<rect x="${x}" y="${y}" width="45" height="45" fill="#e2b93b" opacity=".55"/>`;
+  const col=sc?'#f3f6f2':'#3f625e';
+  if(y===315)h+=`<text x="${x+42}" y="357" font-size="9" text-anchor="end" fill="${col}">${'abcdefgh'[s%8]}</text>`;
+  if(x===0)h+=`<text x="2" y="${y+10}" font-size="9" fill="${col}">${(s>>3)+1}</text>`}
+ b.forEach((p,s)=>{if(p){const[x,y]=xy(s);h+=`<g transform="translate(${x} ${y})">${PEZZI[p]}</g>`}});
+ $('sc').innerHTML=h+(fr||'')}
+// ---- partita ----
+function val(v,w){if(v.mate===0)return v.vince==='b'?'1-0':'0-1';if(v.mate!=null)return(v.mate>0?'+':'−')+'M'+Math.abs(v.mate);const c=v.cp/100;return(c>0?'+':c<0?'−':'')+Math.abs(c).toFixed(1).replace('.',',')}
+// [[lato|uci uci|testo testo]] diventa un bottone per mossa
+function ricco(t){let q=0;return esc(t).replace(/&#91;/g,'[').replace(/\[\[([bn])\|([^|]*)\|([^\]]*)\]\]/g,(_,l,pv,tx)=>{const id=l+pv;
+ return tx.split(' ').map((w,i)=>`<button class="mv${vr&&vr.id===id&&vr.i===i+1?' su':''}" data-id="${id}" data-lato="${l}" data-pv="${pv}" data-n="${i+1}">${w}</button>`).join(' ')})}
+function mostra(){
+ const M=G.mosse,m=k?M[k-1]:null,brutta=m&&m.motivi;
+ if(vr){let b=leggi(vr.fen);for(let i=0;i<vr.i;i++)b=gioca(b,vr.pv[i]);disegna(b,vr.i?vr.pv[vr.i-1]:null)}
+ else disegna(leggi(m?m.fen:G.fen),m&&m.uci,(brutta?freccia(m.meglio.pv[0],'#0b6b62'):'')+(m?bollino(m):''));
+ const w=m?m.w:0,i=$('barra').firstElementChild;i.style.height=(w+1)*50+'%';i.style[G.mio==='n'?'top':'bottom']=0;i.style[G.mio==='n'?'bottom':'top']='auto';
+ const L=M.length||1,P=M.map((x,j)=>`${(j+1)/L*100},${20-x.w*19}`).join(' ');
+ $('graf').innerHTML=`<polygon fill="var(--gb)" points="0,40 0,20 ${P} 100,40"/><line x1="0" x2="100" y1="20" y2="20" stroke="var(--tenue)" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".5"/>`+
+  M.map((x,j)=>x.lato===G.mio&&(x.g==='errore'||x.g==='blunder')?`<line x1="${(j+1)/L*100}" x2="${(j+1)/L*100}" y1="34" y2="40" stroke="var(--${x.g==='errore'?'err':'blu'})" stroke-width="3" vector-effect="non-scaling-stroke"/>`:'').join('')+
+  `<line x1="${k/L*100}" x2="${k/L*100}" y1="0" y2="40" stroke="var(--acc)" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+ if(!m){$('mossa').textContent='Posizione iniziale';$('testo').innerHTML='<p class="tenue">Scorri le mosse, o salta direttamente ai tuoi errori.</p>'}
+ else{
+  $('mossa').innerHTML=`<span>${m.n}${m.lato==='b'?'.':'…'} ${esc(m.san)}</span><small class="${m.g}">${icona(m.g)} ${NG[m.g]}</small>${vr?'<button data-esci>Torna alla partita</button>':`<span class="num">${val(m.v)}</span>`}`;
+  let h=m.desc?`<p>${esc(m.desc)}</p>`:'';
+  if(brutta){
+   if(m.lato!==G.mio)h+='<p class="tenue">Mossa dell’avversario: le spiegazioni sono dal suo punto di vista.</p>';
+   h+=m.motivi.map(x=>`<p class="mot ${x.certo?'certo':''}">${ricco(x.testo)}${x.certo||x.tag==='non chiaro'?'':'<small>Motivo probabile</small>'}</p>`).join('');
+   h+=`<p><strong>Meglio:</strong> ${ricco(m.meglio.testo)}${m.meglio.desc?`<br><span class="tenue">${esc(m.meglio.san)}: ${esc(m.meglio.desc[0].toLowerCase()+m.meglio.desc.slice(1))}</span>`:''}</p>`;
+   const avv=m.lato==='b'?'n':'b';
+   if(m.punizione&&!m.motivi.some(x=>x.testo.includes('[['+avv+'|')))h+=`<p><strong>Risposta:</strong> ${ricco(m.punizione.testo)}</p>`}
+  $('testo').innerHTML=h}
+ evidenzia();if(!vr)$('pannello').scrollTop=0;
+ $('mp').disabled=vr?!vr.i:!k;$('ms').disabled=vr?vr.i>=vr.pv.length:k>=M.length;$('ep').disabled=!cerca(-1);$('es').disabled=!cerca(1)}
+function striscia(){$('mosse').innerHTML=G.mosse.map((m,j)=>`<button data-j="${j+1}" aria-label="${m.n} ${esc(m.san)}, ${NG[m.g]}">${m.lato==='b'||!j?`<span class="tenue num">${m.n}${m.lato==='b'?'.':'…'}</span>`:''}${esc(m.san)}${icona(m.g)}</button>`).join('');$('mosse').scrollLeft=0}
+function evidenzia(){const c=$('mosse');c.querySelector('[aria-current]')?.removeAttribute('aria-current');const b=k&&c.children[k-1];if(b){b.setAttribute('aria-current','true');c.scrollLeft=b.offsetLeft-(c.clientWidth-b.offsetWidth)/2}else c.scrollLeft=0}
+$('mosse').onclick=e=>{const b=e.target.closest('[data-j]');if(b){k=+b.dataset.j;vr=null;mostra()}};
+function cerca(d){for(let j=k+d;j>0&&j<=G.mosse.length;j+=d){const m=G.mosse[j-1];if(m.lato===G.mio&&BRUTTE.includes(m.g))return j}return 0}
+function passo(d){if(vr)vr.i=Math.max(0,Math.min(vr.pv.length,vr.i+d));else k=Math.max(0,Math.min(G.mosse.length,k+d));mostra()}
+function salta(d){const j=cerca(d);if(j){k=j;vr=null;mostra()}}
+$('testo').onclick=e=>{const b=e.target.closest('[data-pv]');if(!b)return;const m=G.mosse[k-1],pv=b.dataset.pv.split(' '),n=+b.dataset.n;
+ vr={id:b.dataset.id,pv,i:n,fen:b.dataset.lato===m.lato?(k>1?G.mosse[k-2].fen:G.fen):m.fen};mostra()};
+$('mossa').onclick=e=>{if(e.target.closest('[data-esci]')){vr=null;mostra()}};
+$('graf').onpointerdown=$('graf').onpointermove=e=>{if(e.type==='pointermove'&&!e.buttons)return;const r=$('graf').getBoundingClientRect();k=Math.max(0,Math.min(G.mosse.length,Math.round((e.clientX-r.left)/r.width*G.mosse.length)));vr=null;mostra()};
+$('mp').onclick=()=>passo(-1);$('ms').onclick=()=>passo(1);$('ep').onclick=()=>salta(-1);$('es').onclick=()=>salta(1);$('indietro').onclick=()=>location.hash='';
+addEventListener('keydown',e=>{if(!G)return;if(e.key==='ArrowLeft')passo(-1);if(e.key==='ArrowRight')passo(1)});
+// ---- elenco ----
+const json=async u=>{const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw Error(r.status);return r.json()};
+const elo=p=>p.elo?` (${p.elo})`:'';
+async function elenco(){
+ const d=await json('data/index.json'),max=Math.max(1,...d.tag.filter(t=>t[0]!=='non chiaro').map(t=>t[1]));
+ let h=`<h1>Le partite di ${esc(d.utente)}</h1>`;
+ if(!d.partite.length)h+='<p class="tenue">Ancora nessuna partita. Su GitHub apri Actions, scegli “Analizza partite” e premi Run workflow.</p>';
+ else{
+  const t=d.tag.filter(x=>x[0]!=='non chiaro').slice(0,6);
+  if(t.length)h+=`<h2>Dove sbagli più spesso</h2>`+t.map(([n,c])=>`<div class="barra"><span>${esc(n[0].toUpperCase()+n.slice(1))}</span><i style="width:${c/max*100}%"></i><b class="num">${c}</b></div>`).join('');
+  h+='<h2>Partite</h2>'+d.partite.map(p=>{const a=p.mio==='b'?p.nero:p.bianco,v=p.risultato==='½-½'||p.risultato==='*'?'':(p.risultato==='1-0')===(p.mio==='b')?'v':'p';
+   return`<button class="partita" data-id="${esc(p.id)}"><strong class="${v}">${v==='v'?'Vinta':v==='p'?'Persa':p.risultato==='*'?'–':'Patta'}</strong><span style="min-width:0"><span class="n">${esc(a.nome)}${elo(a)}</span><span class="tenue n">${[p.data&&new Date(p.data).toLocaleDateString('it-IT',{day:'numeric',month:'short'}),p.velocita,p.apertura].filter(Boolean).map(esc).join(', ')}</span></span><span class="conti num" aria-label="${p.conta.imprecisione} imprecisioni, ${p.conta.errore} errori, ${p.conta.blunder} errori gravi"><span class="imprecisione">${p.conta.imprecisione}</span><span class="errore">${p.conta.errore}</span><span class="blunder">${p.conta.blunder}</span></span></button>`}).join('')+
+   '<p class="tenue">I tre numeri sono le tue <span class="imprecisione">imprecisioni</span>, gli <span class="errore">errori</span> e gli <span class="blunder">errori gravi</span>.</p>'}
+ $('lista').innerHTML=h}
+$('lista').onclick=e=>{const b=e.target.closest('[data-id]');if(b)location.hash=b.dataset.id};
+async function vai(){const id=location.hash.slice(1);try{
+ if(/^\w+$/.test(id)){G=await json(`data/${id}.json`);k=0;vr=null;$('nomi').textContent=`${G.bianco.nome}${elo(G.bianco)} – ${G.nero.nome}${elo(G.nero)}`;
+  $('info').innerHTML=esc([G.risultato,G.apertura].filter(Boolean).join(', '))+(/^https:\/\/lichess\.org\//.test(G.url)?` <a href="${esc(G.url)}">Lichess</a>`:'');document.documentElement.classList.add('fissa');$('lista').hidden=true;$('gioco').hidden=false;striscia();mostra()}
+ else{G=null;await elenco()}
+ document.documentElement.classList.toggle('fissa',!!G);$('lista').hidden=!!G;$('gioco').hidden=$('nav').hidden=!G;scrollTo(0,0)}
+ catch(e){G=null;document.documentElement.classList.remove('fissa');$('gioco').hidden=$('nav').hidden=true;$('lista').hidden=false;$('lista').innerHTML='<h1>Non riesco a caricare i dati</h1><p>Controlla la connessione, poi <a href="./">riprova</a>.</p>'}}
 addEventListener('hashchange',vai);vai();
 </script></body></html>

@@ -8,7 +8,7 @@ on:
         description: Quante partite recenti controllare
         default: "20"
   push:
-    branches: [main, blood]
+    branches: [main]
 permissions:
   contents: write
   pages: write
@@ -17,34 +17,16 @@ concurrency:
   group: analizza
 jobs:
   analizza:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 120
+    environment:
+      name: github-pages
+      url: ${{ steps.pagina.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      # Il compilato resta in cache finche' i sorgenti non cambiano: Blood serve solo per ricompilare.
-      - uses: actions/cache@v4
-        id: compilato
-        with:
-          path: |
-            analizza
-            docs/pagina.wasm
-          key: blood-0.0.30-${{ hashFiles('blood/*.blood') }}
-      - name: Installa Blood e compila
-        if: steps.compilato.outputs.cache-hit != 'true'
-        env:
-          BLOOD_CPU: generic
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq clang-18 lld-18
-          export BLOOD_CC=clang-18 BLOOD_WASM_LD=wasm-ld-18
-          curl -fsSL -o /tmp/install.sh https://raw.githubusercontent.com/anomalyco/blood/v0.0.30/tools/install/install.sh
-          echo "aa370ee4ec5204e7c76273840e27af55ca55a72f8171f29de323aae0ad6a2a6e  /tmp/install.sh" | sha256sum -c
-          sh /tmp/install.sh --version 0.0.30
-          export PATH="$HOME/.blood/bin:$PATH"
-          cd blood
-          blood check
-          blood test
-          blood build scacchi.main -o ../analizza
-          blood build scacchi.pagina_radice --target wasm32-unknown-unknown --emit cdylib -o ../docs/pagina.wasm
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip }
+      - run: pip install -r requirements.txt
       - uses: actions/cache@v4
         id: sf
         with: { path: ~/stockfish, key: stockfish-17.1-avx2 }
@@ -57,9 +39,8 @@ jobs:
       - name: Analizza
         env:
           MAX: ${{ github.event.inputs.max || '20' }}
-        run: FILI=$(nproc) STOCKFISH=~/stockfish/stockfish-ubuntu-x86-64-avx2 ./analizza --max "$MAX"
+        run: STOCKFISH=~/stockfish/stockfish-ubuntu-x86-64-avx2 python analizza.py --max "$MAX"
       - name: Salva i risultati
-        if: github.ref == 'refs/heads/main'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -67,13 +48,5 @@ jobs:
           git diff --cached --quiet || { git commit -m "Nuove analisi"; git pull --rebase; git push; }
       - uses: actions/upload-pages-artifact@v3
         with: { path: docs }
-  pubblica:
-    if: github.ref == 'refs/heads/main'
-    needs: analizza
-    runs-on: ubuntu-24.04
-    environment:
-      name: github-pages
-      url: ${{ steps.pagina.outputs.page_url }}
-    steps:
       - uses: actions/deploy-pages@v4
         id: pagina
