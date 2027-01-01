@@ -2,7 +2,7 @@
 
 Scarica le mie partite da Lichess, le analizza con Stockfish e spiega gli errori con regole scritte in Python. Nessuna AI.
 
-- **Automatico:** GitHub Actions parte ogni 3 ore. A mano: Actions → Analizza partite → Run workflow.
+- **Automatico:** GitHub Actions parte ogni 5 minuti. A mano: Actions → Analizza partite → Run workflow.
 - **Pagina:** https://filozava.github.io/analisi-scacchi/ (serve Settings → Pages → Source: GitHub Actions)
 - **Impostazioni:** `config.json` (utente, profondità del motore, tipi di partita).
 - **Regole:** `spiega.py`. Dopo una modifica le spiegazioni di tutte le partite si rigenerano senza rifare il lavoro di Stockfish.
