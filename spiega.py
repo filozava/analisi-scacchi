@@ -168,6 +168,10 @@ def r_materiale(x):
     gioc, catture, n = bilancio(x.prima, [x.mossa] + x.risposta, x.io)
     best, cat_best, nb = bilancio(x.prima, x.migliore, x.io)
     if best - gioc < 1 or not x.risposta: return []
+    # Il materiale nella variante conta solo se la valutazione lo conferma: spesso e' un
+    # sacrificio con compenso, o un regalo che l'avversario non e' obbligato a fare.
+    lp, ld = x.linee_prima[0], x.linee_dopo[0]
+    if lp["cp"] is not None and ld["cp"] is not None and lp["cp"] + ld["cp"] < 70 * (best - gioc): return []
     if gioc >= 0 or best >= 1 and gioc > -2:
         if best < 1: return []
         persi, presi = scambio(cat_best, x.io)
