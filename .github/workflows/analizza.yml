@@ -1,7 +1,7 @@
 name: Analizza partite
 on:
   schedule:
-    - cron: "*/5 * * * *"   # ogni 5 minuti, il minimo di GitHub
+    - cron: "*/6 * * * *"   # ogni 5 minuti, il minimo di GitHub
   workflow_dispatch:
     inputs:
       max:
