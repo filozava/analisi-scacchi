@@ -13,8 +13,11 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 a{color:var(--acc)}h1{font-size:26px;letter-spacing:-.02em;margin:12px 0 2px}h2{font-size:18px;margin:26px 0 8px}
 .tenue{color:var(--tenue);font-size:14px}.num{font-variant-numeric:tabular-nums}
-.barra{display:grid;grid-template-columns:minmax(0,1fr) 90px 28px;gap:10px;align-items:center;padding:5px 0;font-size:15px}
-.barra i{height:8px;background:var(--acc);border-radius:4px;display:block}.barra b{text-align:right}
+.schede{display:grid;grid-template-columns:1fr 1fr;margin:14px 0 4px;border-bottom:1px solid var(--riga)}.schede button{min-height:46px;font-weight:600;color:var(--tenue);border-bottom:3px solid transparent;margin-bottom:-1px}.schede [aria-selected=true]{color:var(--testo);border-color:var(--acc)}.schede+.partita{border-top:0}
+.passo{padding:18px 0;border-bottom:1px solid var(--riga)}.passo h3{font-size:19px;margin:0 0 4px;line-height:1.25}.passo p{margin:8px 0}.passo>.tenue{margin:0 0 8px}
+.costo{height:8px;border-radius:4px;background:var(--riga);overflow:hidden;margin:10px 0 4px}.costo i{display:block;height:100%;background:var(--acc)}
+.es{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.es a,.es button{min-height:44px;display:inline-flex;align-items:center;gap:6px;padding:0 12px;border:1px solid var(--acc);border-radius:8px;color:var(--acc);font-weight:600;font-size:15px;text-decoration:none}.es button{border-color:var(--riga);color:var(--testo);font-weight:500}
+.altro{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:9px 0;border-bottom:1px solid var(--riga);font-size:15px}
 .partita{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:10px;width:100%;text-align:left;padding:12px 0;border-top:1px solid var(--riga);align-items:center}
 .partita>strong{font-size:17px}.partita .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
 #nuove{margin:10px 0 4px;min-height:48px}#nuove button{min-height:44px;padding:0 16px;border-radius:8px;font-weight:600;border:1px solid var(--acc);color:var(--acc)}#nuove [data-carica]{background:var(--acc);color:var(--carta)}#nuove p{margin:0 0 8px}#nuove progress{width:100%;height:8px;accent-color:var(--acc);display:block;margin:0 0 10px}
@@ -70,7 +73,7 @@ function segno(g){return`<circle r="10" fill="${CI[g]}" stroke="#fff" stroke-wid
 const icona=g=>`<svg class="ico" viewBox="-11 -11 22 22" aria-hidden="true">${segno(g)}</svg>`;
 function bollino(m){const[x,y]=xy(sq(m.uci.slice(2)));return`<g transform="translate(${Math.min(x+42,349)} ${Math.max(y+4,11)})">${segno(m.g)}</g>`}
 const BRUTTE=['imprecisione','errore','blunder'];
-let G=null,k=0,vr=null;
+let G=null,k=0,vr=null,vista='';
 // ---- scacchiera ----
 const sq=u=>(u.charCodeAt(0)-97)+8*(u.charCodeAt(1)-49);
 function leggi(fen){const b=Array(64).fill(null);fen.split(' ')[0].split('/').forEach((r,i)=>{let f=0;for(const c of r)if(+c)f+=+c;else b[(7-i)*8+f++]=c});return b}
@@ -137,25 +140,24 @@ $('graf').onpointermove=e=>{if(!gr)return;const dx=Math.abs(e.clientX-gr.x),dy=M
  grafico(e)};
 $('graf').onpointerup=e=>{if(gr&&!gr.on&&Math.hypot(e.clientX-gr.x,e.clientY-gr.y)<10)grafico(e);gr=null};
 $('graf').onpointercancel=$('graf').onpointerleave=()=>{gr=null};
-$('mp').onclick=()=>passo(-1);$('ms').onclick=()=>passo(1);$('ep').onclick=()=>salta(-1);$('es').onclick=()=>salta(1);$('indietro').onclick=()=>location.hash='';
+$('mp').onclick=()=>passo(-1);$('ms').onclick=()=>passo(1);$('ep').onclick=()=>salta(-1);$('es').onclick=()=>salta(1);$('indietro').onclick=()=>location.hash=vista;
 addEventListener('keydown',e=>{if(!G)return;if(e.key==='ArrowLeft')passo(-1);if(e.key==='ArrowRight')passo(1)});
 // ---- elenco ----
 const json=async u=>{const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw Error(r.status);return r.json()};
 const elo=p=>p.elo?` (${p.elo})`:'';
 async function elenco(){
- const d=await indice(),max=Math.max(1,...d.tag.filter(t=>t[0]!=='non chiaro').map(t=>t[1]));
- let h=`<h1>Le partite di ${esc(d.utente)}</h1><div id="nuove">${pannelloCarica()}</div>`;
+ const d=await indice();
+ let h=`<h1>Le partite di ${esc(d.utente)}</h1><div id="nuove">${pannelloCarica()}</div><div class="schede" role="tablist"><button role="tab" data-vista="" aria-selected="${vista===''}">Partite</button><button role="tab" data-vista="roadmap" aria-selected="${vista==='roadmap'}">Roadmap</button></div>`;
  if(!d.partite.length)h+='<p class="tenue">Ancora nessuna partita: premi “Carica partite nuove”.</p>';
+ else if(vista==='roadmap')h+=roadmap(d);
  else{
-  const t=d.tag.filter(x=>x[0]!=='non chiaro').slice(0,6);
-  if(t.length)h+=`<h2>Dove sbagli più spesso</h2>`+t.map(([n,c])=>`<div class="barra"><span>${esc(n[0].toUpperCase()+n.slice(1))}</span><i style="width:${c/max*100}%"></i><b class="num">${c}</b></div>`).join('');
-  h+='<h2>Partite</h2>'+d.partite.map(p=>{const a=p.mio==='b'?p.nero:p.bianco,v=p.risultato==='½-½'||p.risultato==='*'?'':(p.risultato==='1-0')===(p.mio==='b')?'v':'p';
+  h+=d.partite.map(p=>{const a=p.mio==='b'?p.nero:p.bianco,v=p.risultato==='½-½'||p.risultato==='*'?'':(p.risultato==='1-0')===(p.mio==='b')?'v':'p';
    return`<button class="partita" data-id="${esc(p.id)}"><strong class="${v}">${v==='v'?'Vinta':v==='p'?'Persa':p.risultato==='*'?'–':'Patta'}</strong><span style="min-width:0"><span class="n">${esc(a.nome)}${elo(a)}</span><span class="tenue n">${[p.data&&new Date(p.data).toLocaleDateString('it-IT',{day:'numeric',month:'short'}),p.locale&&'provvisoria',p.velocita,p.apertura].filter(Boolean).map(esc).join(', ')}</span></span><span class="conti num" aria-label="${p.conta.imprecisione} imprecisioni, ${p.conta.errore} errori, ${p.conta.blunder} errori gravi"><span class="imprecisione">${p.conta.imprecisione}</span><span class="errore">${p.conta.errore}</span><span class="blunder">${p.conta.blunder}</span></span></button>`}).join('')+
    '<p class="tenue">I tre numeri sono le tue <span class="imprecisione">imprecisioni</span>, gli <span class="errore">errori</span> e gli <span class="blunder">errori gravi</span>.</p>'}
  $('lista').innerHTML=h}
-$('lista').onclick=e=>{if(e.target.closest('[data-carica]'))return carica();if(e.target.closest('[data-ferma]'))return fermaCarica();const b=e.target.closest('[data-id]');if(b)location.hash=b.dataset.id};
-async function vai(){an=null;scelta=null;motore.cambia();const id=location.hash.slice(1);try{
- if(/^\w+$/.test(id)){G=await partita(id);k=0;vr=null;$('nomi').textContent=`${G.bianco.nome}${elo(G.bianco)} – ${G.nero.nome}${elo(G.nero)}`;
+$('lista').onclick=e=>{if(e.target.closest('[data-carica]'))return carica();if(e.target.closest('[data-ferma]'))return fermaCarica();const s=e.target.closest('[data-vista]');if(s){location.hash=s.dataset.vista;return}const m=e.target.closest('[data-vai]');if(m){location.hash=m.dataset.vai;return}const b=e.target.closest('[data-id]');if(b)location.hash=b.dataset.id};
+async function vai(){an=null;scelta=null;motore.cambia();const[id,mossa]=location.hash.slice(1).split('/');vista=id==='roadmap'?id:G||/^\w+$/.test(id)?vista:'';try{
+ if(id!=='roadmap'&&/^\w+$/.test(id)){G=await partita(id);k=Math.min(+mossa||0,G.mosse.length);vr=null;$('nomi').textContent=`${G.bianco.nome}${elo(G.bianco)} – ${G.nero.nome}${elo(G.nero)}`;
   $('info').innerHTML=esc([G.risultato,G.apertura].filter(Boolean).join(', '))+(/^https:\/\/lichess\.org\//.test(G.url)?` <a href="${esc(G.url)}">Lichess</a>`:'');document.documentElement.classList.add('fissa');$('lista').hidden=true;$('gioco').hidden=false;striscia();mostra()}
  else{G=null;await elenco()}
  document.documentElement.classList.toggle('fissa',!!G);$('lista').hidden=!!G;$('gioco').hidden=$('nav').hidden=!G;scrollTo(0,0)}
@@ -163,4 +165,5 @@ async function vai(){an=null;scelta=null;motore.cambia();const id=location.hash.
 </script>
 <script src="prova.js"></script>
 <script src="carica.js"></script>
+<script src="roadmap.js"></script>
 <script>addEventListener('hashchange',vai);vai();</script></body></html>

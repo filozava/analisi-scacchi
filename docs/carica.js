@@ -1,7 +1,7 @@
 // "Carica partite nuove": legge Lichess dalla pagina, analizza con lo Stockfish del telefono e spiega
-// con le stesse regole Python del server (Pyodide). Il risultato resta sul telefono finche' il server,
-// che analizza piu' a fondo, non pubblica la stessa partita.
-const PROF_TEL=13,QUANTE=20;
+// con le stesse regole Python e la stessa profondita' del server (Pyodide). Il risultato resta sul
+// telefono finche' il server non pubblica la stessa partita.
+const PROF_TEL=16,QUANTE=20;
 let lavoro=null,esito='';   // lavoro: {testo, frazione, fermo, motore}
 
 // ---- archivio sul telefono ----
@@ -13,7 +13,7 @@ const locali=()=>db('readonly',s=>s.getAll()).catch(()=>[]);
 // elenco del server piu' le partite che esistono solo qui
 async function indice(){const d=await json('data/index.json'),note=new Set(d.partite.map(p=>p.id)),t=new Map(d.tag);
  for(const q of await locali()){if(note.has(q.id)){db('readwrite',s=>s.delete(q.id)).catch(()=>{});continue}
-  const{mosse,fen,...testa}=q;d.partite.push({...testa,locale:true});
+  const{mosse,fen,...testa}=q;testa.errori??=[];d.partite.push({...testa,locale:true});
   for(const m of mosse)if(m.motivi&&m.lato===q.mio)t.set(m.motivi[0].tag,(t.get(m.motivi[0].tag)||0)+1)}
  d.partite.sort((a,b)=>(b.data||0)-(a.data||0));d.tag=[...t].sort((a,b)=>b[1]-a[1]);return d}
 async function partita(id){try{return await json(`data/${id}.json`)}catch(e){const q=await db('readonly',s=>s.get(id)).catch(()=>null);if(q)return q;throw e}}

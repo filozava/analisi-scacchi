@@ -27,4 +27,8 @@ Nella pagina di una partita puoi muovere i pezzi da qualsiasi posizione (`docs/p
 
 ## Carica partite nuove
 
-Il bottone nell'elenco scarica le partite da Lichess e le analizza sul telefono, a profondità 13 (`docs/carica.js`). Le spiegazioni vengono dagli stessi file Python, eseguiti nel browser con [Pyodide](https://pyodide.org) (MPL-2.0) e [python-chess](https://github.com/niklasf/python-chess) (GPL-3.0). `analizza.py` copia le regole in `docs/python/`. Quando il server pubblica la stessa partita, analizzata più a fondo, sostituisce quella provvisoria.
+Il bottone nell'elenco scarica le partite da Lichess e le analizza sul telefono, a profondità 16 come il server (`docs/carica.js`). Le spiegazioni vengono dagli stessi file Python, eseguiti nel browser con [Pyodide](https://pyodide.org) (MPL-2.0) e [python-chess](https://github.com/niklasf/python-chess) (GPL-3.0). `analizza.py` copia le regole in `docs/python/`. Quando il server pubblica la stessa partita, sostituisce quella provvisoria.
+
+## Roadmap
+
+La scheda Roadmap (`docs/roadmap.js`) raggruppa gli errori per tema e li ordina per punti di probabilità di vittoria persi, non per numero.

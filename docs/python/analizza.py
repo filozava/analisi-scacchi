@@ -90,6 +90,7 @@ def racconta(p):
         if g in ("imprecisione", "errore", "blunder"):
             x = Contesto(prima, m, b.copy(stack=False), lp, ld)
             best = lp[0]["pv"]
+            r["calo"] = round(calo * 50, 1)     # punti di probabilita' di vittoria persi
             r["motivi"] = [{"tag": k.tag, "testo": k.testo, "certo": k.certo} for k in spiega(x)]
             r["meglio"] = {"san": san(prima, best[0]), "desc": descrivi(prima, best[0]), "pv": [k.uci() for k in best[:10]], "testo": linea_san(prima, best)}
             if ld: r["punizione"] = {"pv": [k.uci() for k in ld[0]["pv"][:10]], "testo": linea_san(b, ld[0]["pv"])}
@@ -104,6 +105,13 @@ def pagina(p):
     testa = {k: p[k] for k in ("id", "data", "velocita", "bianco", "nero", "risultato", "apertura", "url")} | {"mio": mio}
     mie = [m for m in mosse if m["lato"] == mio]
     testa["conta"] = {g: sum(m["g"] == g for m in mie) for g in ("imprecisione", "errore", "blunder")}
+    # gli errori in breve, per la roadmap: la pagina non deve aprire ogni partita
+    testa["errori"] = []
+    for i, m in enumerate(mosse):
+        if "motivi" in m and m["lato"] == mio:
+            prima = (mosse[i - 1]["fen"] if i else p["fen"]).split()[:4]
+            testa["errori"].append([i + 1, m["motivi"][0]["tag"], m["calo"], f"{m['n']}{'.' if mio == 'b' else '...'}{m['san']}", m["meglio"]["san"],
+                                    " ".join(prima) if m["n"] <= 10 else ""])
     return testa, testa | {"fen": p["fen"], "mosse": mosse}
 
 
