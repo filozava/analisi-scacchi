@@ -24,3 +24,7 @@ Pezzi di Colin M.L. Burnett, dal pacchetto python-chess.
 ## Prova mosse
 
 Nella pagina di una partita puoi muovere i pezzi da qualsiasi posizione (`docs/prova.js`). Stockfish 17.1 lite gira nel browser, senza server. In `docs/motore/` ci sono [stockfish.js](https://github.com/nmrugg/stockfish.js) (GPL-3.0) e [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause), con le loro licenze.
+
+## Carica partite nuove
+
+Il bottone nell'elenco scarica le partite da Lichess e le analizza sul telefono, a profondità 13 (`docs/carica.js`). Le spiegazioni vengono dagli stessi file Python, eseguiti nel browser con [Pyodide](https://pyodide.org) (MPL-2.0) e [python-chess](https://github.com/niklasf/python-chess) (GPL-3.0). `analizza.py` copia le regole in `docs/python/`. Quando il server pubblica la stessa partita, analizzata più a fondo, sostituisce quella provvisoria.

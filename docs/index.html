@@ -17,6 +17,7 @@ a{color:var(--acc)}h1{font-size:26px;letter-spacing:-.02em;margin:12px 0 2px}h2{
 .barra i{height:8px;background:var(--acc);border-radius:4px;display:block}.barra b{text-align:right}
 .partita{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:10px;width:100%;text-align:left;padding:12px 0;border-top:1px solid var(--riga);align-items:center}
 .partita>strong{font-size:17px}.partita .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+#nuove{margin:10px 0 4px;min-height:48px}#nuove button{min-height:44px;padding:0 16px;border-radius:8px;font-weight:600;border:1px solid var(--acc);color:var(--acc)}#nuove [data-carica]{background:var(--acc);color:var(--carta)}#nuove p{margin:0 0 8px}#nuove progress{width:100%;height:8px;accent-color:var(--acc);display:block;margin:0 0 10px}
 .v{color:var(--ok)}.p{color:var(--blu)}
 .conti{display:flex;gap:8px;font-weight:650;font-size:15px}
 .imprecisione{color:var(--imp)}.errore{color:var(--err)}.blunder{color:var(--blu)}.migliore,.ok{color:var(--ok)}
@@ -142,23 +143,24 @@ addEventListener('keydown',e=>{if(!G)return;if(e.key==='ArrowLeft')passo(-1);if(
 const json=async u=>{const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw Error(r.status);return r.json()};
 const elo=p=>p.elo?` (${p.elo})`:'';
 async function elenco(){
- const d=await json('data/index.json'),max=Math.max(1,...d.tag.filter(t=>t[0]!=='non chiaro').map(t=>t[1]));
- let h=`<h1>Le partite di ${esc(d.utente)}</h1>`;
- if(!d.partite.length)h+='<p class="tenue">Ancora nessuna partita. Su GitHub apri Actions, scegli “Analizza partite” e premi Run workflow.</p>';
+ const d=await indice(),max=Math.max(1,...d.tag.filter(t=>t[0]!=='non chiaro').map(t=>t[1]));
+ let h=`<h1>Le partite di ${esc(d.utente)}</h1><div id="nuove">${pannelloCarica()}</div>`;
+ if(!d.partite.length)h+='<p class="tenue">Ancora nessuna partita: premi “Carica partite nuove”.</p>';
  else{
   const t=d.tag.filter(x=>x[0]!=='non chiaro').slice(0,6);
   if(t.length)h+=`<h2>Dove sbagli più spesso</h2>`+t.map(([n,c])=>`<div class="barra"><span>${esc(n[0].toUpperCase()+n.slice(1))}</span><i style="width:${c/max*100}%"></i><b class="num">${c}</b></div>`).join('');
   h+='<h2>Partite</h2>'+d.partite.map(p=>{const a=p.mio==='b'?p.nero:p.bianco,v=p.risultato==='½-½'||p.risultato==='*'?'':(p.risultato==='1-0')===(p.mio==='b')?'v':'p';
-   return`<button class="partita" data-id="${esc(p.id)}"><strong class="${v}">${v==='v'?'Vinta':v==='p'?'Persa':p.risultato==='*'?'–':'Patta'}</strong><span style="min-width:0"><span class="n">${esc(a.nome)}${elo(a)}</span><span class="tenue n">${[p.data&&new Date(p.data).toLocaleDateString('it-IT',{day:'numeric',month:'short'}),p.velocita,p.apertura].filter(Boolean).map(esc).join(', ')}</span></span><span class="conti num" aria-label="${p.conta.imprecisione} imprecisioni, ${p.conta.errore} errori, ${p.conta.blunder} errori gravi"><span class="imprecisione">${p.conta.imprecisione}</span><span class="errore">${p.conta.errore}</span><span class="blunder">${p.conta.blunder}</span></span></button>`}).join('')+
+   return`<button class="partita" data-id="${esc(p.id)}"><strong class="${v}">${v==='v'?'Vinta':v==='p'?'Persa':p.risultato==='*'?'–':'Patta'}</strong><span style="min-width:0"><span class="n">${esc(a.nome)}${elo(a)}</span><span class="tenue n">${[p.data&&new Date(p.data).toLocaleDateString('it-IT',{day:'numeric',month:'short'}),p.locale&&'provvisoria',p.velocita,p.apertura].filter(Boolean).map(esc).join(', ')}</span></span><span class="conti num" aria-label="${p.conta.imprecisione} imprecisioni, ${p.conta.errore} errori, ${p.conta.blunder} errori gravi"><span class="imprecisione">${p.conta.imprecisione}</span><span class="errore">${p.conta.errore}</span><span class="blunder">${p.conta.blunder}</span></span></button>`}).join('')+
    '<p class="tenue">I tre numeri sono le tue <span class="imprecisione">imprecisioni</span>, gli <span class="errore">errori</span> e gli <span class="blunder">errori gravi</span>.</p>'}
  $('lista').innerHTML=h}
-$('lista').onclick=e=>{const b=e.target.closest('[data-id]');if(b)location.hash=b.dataset.id};
+$('lista').onclick=e=>{if(e.target.closest('[data-carica]'))return carica();if(e.target.closest('[data-ferma]'))return fermaCarica();const b=e.target.closest('[data-id]');if(b)location.hash=b.dataset.id};
 async function vai(){an=null;scelta=null;motore.cambia();const id=location.hash.slice(1);try{
- if(/^\w+$/.test(id)){G=await json(`data/${id}.json`);k=0;vr=null;$('nomi').textContent=`${G.bianco.nome}${elo(G.bianco)} – ${G.nero.nome}${elo(G.nero)}`;
+ if(/^\w+$/.test(id)){G=await partita(id);k=0;vr=null;$('nomi').textContent=`${G.bianco.nome}${elo(G.bianco)} – ${G.nero.nome}${elo(G.nero)}`;
   $('info').innerHTML=esc([G.risultato,G.apertura].filter(Boolean).join(', '))+(/^https:\/\/lichess\.org\//.test(G.url)?` <a href="${esc(G.url)}">Lichess</a>`:'');document.documentElement.classList.add('fissa');$('lista').hidden=true;$('gioco').hidden=false;striscia();mostra()}
  else{G=null;await elenco()}
  document.documentElement.classList.toggle('fissa',!!G);$('lista').hidden=!!G;$('gioco').hidden=$('nav').hidden=!G;scrollTo(0,0)}
  catch(e){G=null;document.documentElement.classList.remove('fissa');$('gioco').hidden=$('nav').hidden=true;$('lista').hidden=false;$('lista').innerHTML='<h1>Non riesco a caricare i dati</h1><p>Controlla la connessione, poi <a href="./">riprova</a>.</p>'}}
 </script>
 <script src="prova.js"></script>
+<script src="carica.js"></script>
 <script>addEventListener('hashchange',vai);vai();</script></body></html>

@@ -21,20 +21,23 @@ def scarica(n):
     q = urllib.parse.urlencode({"max": n, "perfType": CFG["tipi"], "opening": "true"})
     url = f"https://lichess.org/api/games/user/{urllib.parse.quote(CFG['username'])}?{q}"
     req = urllib.request.Request(url, headers={"Accept": "application/x-ndjson", "User-Agent": "analisi-scacchi (GitHub Actions)"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        for riga in r:
-            if not riga.strip(): continue
-            g = json.loads(riga)
-            if g.get("variant", "standard") != "standard" or len(g.get("moves", "").split()) < 6: continue
-            def lato(c):
-                p = g["players"][c]; u = p.get("user", {})
-                return {"nome": u.get("name") or (f"Stockfish {p['aiLevel']}" if "aiLevel" in p else "Anonimo"), "elo": p.get("rating"), "diff": p.get("ratingDiff")}
-            b, uci = chess.Board(), []
-            for s in g["moves"].split(): uci.append(b.push_san(s).uci())
-            w = g.get("winner")
-            yield {"id": g["id"], "data": g["createdAt"], "velocita": g.get("speed", ""), "bianco": lato("white"), "nero": lato("black"),
-                   "risultato": "1-0" if w == "white" else "0-1" if w == "black" else "½-½",
-                   "apertura": g.get("opening", {}).get("name", ""), "fen": chess.STARTING_FEN, "mosse": uci, "url": f"https://lichess.org/{g['id']}"}
+    with urllib.request.urlopen(req, timeout=60) as r: yield from da_lichess(r)
+
+
+def da_lichess(righe):
+    for riga in righe:
+        if not riga.strip(): continue
+        g = json.loads(riga)
+        if g.get("variant", "standard") != "standard" or len(g.get("moves", "").split()) < 6: continue
+        def lato(c):
+            p = g["players"][c]; u = p.get("user", {})
+            return {"nome": u.get("name") or (f"Stockfish {p['aiLevel']}" if "aiLevel" in p else "Anonimo"), "elo": p.get("rating"), "diff": p.get("ratingDiff")}
+        b, uci = chess.Board(), []
+        for s in g["moves"].split(): uci.append(b.push_san(s).uci())
+        w = g.get("winner")
+        yield {"id": g["id"], "data": g["createdAt"], "velocita": g.get("speed", ""), "bianco": lato("white"), "nero": lato("black"),
+               "risultato": "1-0" if w == "white" else "0-1" if w == "black" else "½-½",
+               "apertura": g.get("opening", {}).get("name", ""), "fen": chess.STARTING_FEN, "mosse": uci, "url": f"https://lichess.org/{g['id']}"}
 
 
 def da_pgn(percorso):
@@ -94,25 +97,33 @@ def racconta(p):
     return mosse
 
 
+def pagina(p):
+    """La partita come la legge la pagina web. La usa anche il browser (docs/carica.js)."""
+    mosse, utente = racconta(p), CFG["username"].lower()
+    mio = "n" if p["nero"]["nome"].lower() == utente else "b"
+    testa = {k: p[k] for k in ("id", "data", "velocita", "bianco", "nero", "risultato", "apertura", "url")} | {"mio": mio}
+    mie = [m for m in mosse if m["lato"] == mio]
+    testa["conta"] = {g: sum(m["g"] == g for m in mie) for g in ("imprecisione", "errore", "blunder")}
+    return testa, testa | {"fen": p["fen"], "mosse": mosse}
+
+
 def rigenera():
     USCITA.mkdir(parents=True, exist_ok=True)
     for f in USCITA.glob("*.json"): f.unlink()
     elenco, tag, fasi, utente = [], Counter(), Counter(), CFG["username"].lower()
     for f in GREZZI.glob("*.json"):
         p = json.loads(f.read_text())
-        mosse = racconta(p)
-        mio = "n" if p["nero"]["nome"].lower() == utente else "b"
-        testa = {k: p[k] for k in ("id", "data", "velocita", "bianco", "nero", "risultato", "apertura", "url")} | {"mio": mio}
-        mie = [m for m in mosse if m["lato"] == mio]
-        testa["conta"] = {g: sum(m["g"] == g for m in mie) for g in ("imprecisione", "errore", "blunder")}
+        testa, tutto = pagina(p)
         if utente in (p["nero"]["nome"].lower(), p["bianco"]["nome"].lower()):
-            for m in mie:
-                if "motivi" in m:
+            for m in tutto["mosse"]:
+                if "motivi" in m and m["lato"] == testa["mio"]:
                     tag[m["motivi"][0]["tag"]] += 1; fasi[m["fase"]] += 1
-        (USCITA / f"{p['id']}.json").write_text(json.dumps(testa | {"fen": p["fen"], "mosse": mosse}, ensure_ascii=False, separators=(",", ":")))
+        (USCITA / f"{p['id']}.json").write_text(json.dumps(tutto, ensure_ascii=False, separators=(",", ":")))
         elenco.append(testa)
     elenco.sort(key=lambda t: -(t["data"] or 0))
     (USCITA / "index.json").write_text(json.dumps({"utente": CFG["username"], "partite": elenco, "tag": tag.most_common(), "fasi": dict(fasi)}, ensure_ascii=False))
+    # le stesse regole girano anche nel browser, per le partite caricate con il bottone
+    for f in ("analizza.py", "spiega.py", "config.json"): shutil.copy(QUI / f, QUI / "docs" / "python" / f)
     print(f"{len(elenco)} partite nella pagina")
 
 
