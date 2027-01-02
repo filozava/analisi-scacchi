@@ -169,69 +169,251 @@ def r_matto(x):
         out.append(Motivo("matto mancato", f"C'era matto in {mp}: {linea_san(x.prima, x.migliore, 2 * mp - 1 if mp < 5 else 7)}.", True, 95))
     return out
 
+def see(b, s):
+    """Quanto guadagna chi muove catturando in s, se poi tutti riprendono finche' conviene.
+    Usa solo mosse legali, quindi tiene conto delle inchiodature e dei pezzi in batteria."""
+    prese = list(b.generate_legal_captures(chess.BB_ALL, chess.BB_SQUARES[s]))
+    if not prese: return 0
+    m = min(prese, key=lambda m: (VAL[b.piece_type_at(m.from_square)] or 99, -(m.promotion or 0)))
+    preso = VAL[b.piece_type_at(s)] if b.piece_at(s) else 1
+    b.push(m)
+    g = preso + (VAL[m.promotion] - 1 if m.promotion else 0) - see(b, s)
+    b.pop()
+    return max(0, g)
+
+def passa(b):
+    """La stessa posizione con il tratto all'altro; None se chi muove e' sotto scacco."""
+    if b.is_check(): return None
+    d = b.copy(stack=False); d.push(chess.Move.null())
+    return d
+
+def in_presa(b):
+    """{casa: guadagno} dei pezzi che chi muove puo' vincere subito con gli scambi."""
+    return {s: g for s, p in b.piece_map().items() if p.color != b.turn and p.piece_type != chess.KING
+            and b.is_attacked_by(b.turn, s) and (g := see(b, s)) >= 1}
+
+def perdita(x):
+    """Centipawn persi; None quando c'e' di mezzo un matto."""
+    if not x.linee_dopo: return None
+    a, d = x.linee_prima[0]["cp"], x.linee_dopo[0]["cp"]
+    return None if a is None or d is None else a + d
+
+def bersagli(q, da):
+    """Pezzi che il pezzo in `da` attacca davvero: re, pezzi di maggior valore, pezzi che si vincono."""
+    io, forza = q.color_at(da), VAL[q.piece_type_at(da)]
+    libero, out = passa(q), []
+    for s in q.attacks(da):
+        p = q.piece_at(s)
+        if not p or p.color == io: continue
+        t = p.piece_type
+        if t == chess.KING or VAL[t] > forza or (libero and see(libero, s) >= 1) or (not libero and not q.attackers(not io, s)): out.append((s, t))
+    return sorted(out, key=lambda k: -(VAL[k[1]] or 99))
+
+def elenca(v): return " e ".join([", ".join(v[:-1]), v[-1]] if len(v) > 1 else v)
+def su(t, s): return {'il': 'sul ', 'la': 'sulla ', "l'": "sull'"}[ARTIC[t][:2]] + NOME[t] + ' in ' + chess.square_name(s)
+def o(t): return "a" if t in FEMM else "o"
+
+def dietro(q, da, s):
+    """La casa del primo pezzo dietro s, sulla linea che parte da `da`."""
+    if q.piece_type_at(da) not in (chess.BISHOP, chess.ROOK, chess.QUEEN): return None
+    senza = q.copy(stack=False); senza.remove_piece_at(s)
+    return next((t for t in senza.attacks(da) if t not in q.attacks(da) and senza.piece_at(t) and chess.ray(da, s) & chess.BB_SQUARES[t]), None)
+
+def intrappolato(q, s):
+    """Tocca a chi possiede il pezzo in s: ogni sua casa lo perde comunque?"""
+    t = VAL[q.piece_type_at(s)]
+    if t < 3: return False
+    for m in q.generate_legal_moves(chess.BB_SQUARES[s]):
+        d = q.copy(stack=False); preso = catturato(d, m); d.push(m)
+        if see(d, m.to_square) - (VAL[preso] if preso else 0) < min(2, t - 1): return False
+    return True
+
+def tattica(b, pv, n, chi_perde):
+    """Il primo motivo tattico della variante: (frase, etichetta, semimossa) oppure None.
+    Chi muove in b e' chi guadagna; si guardano solo le mosse fino al punto fermo n."""
+    p, mosse = b.copy(stack=False), list(pv[:max(n, 1)])
+    lui, riserva = chi_perde == "lui", None
+    for i, m in enumerate(mosse):
+        if i % 2: p.push(m); continue
+        q = p.copy(stack=False); q.push(m)
+        nome = rif(b, m) if i == 0 else linea_san(b, pv, i + 1)
+        apre = f"{nome} " if i == 0 else f"Dopo {nome}, l'ultima mossa "
+        io = b.turn
+        ber = bersagli(q, m.to_square)
+        # pezzi davvero persi piu' avanti nella variante, seguendo chi si sposta
+        r = q.copy(stack=False); persi = []
+        orig = {s: s for s in chess.SQUARES}
+        for j, k in enumerate(mosse[i + 1:], i + 1):
+            if j % 2 == 0 and r.is_capture(k) and not r.is_en_passant(k): persi.append((orig.get(k.to_square), r.piece_type_at(k.to_square)))
+            orig[k.to_square] = orig.get(k.from_square, k.from_square); r.push(k)
+        cadono = [s for s, _ in persi]
+        # conta come bersaglio anche cio' che questo pezzo cattura davvero alla mossa dopo
+        if i + 2 < len(mosse) and mosse[i + 2].from_square == m.to_square:
+            z = mosse[i + 2].to_square
+            if q.piece_at(z) and q.color_at(z) != io and z in q.attacks(m.to_square) and z not in [s for s, _ in ber]: ber.append((z, q.piece_type_at(z)))
+        subito = VAL[catturato(p, m)] if catturato(p, m) and not p.is_en_passant(m) and see(p, m.to_square) >= 1 else 0
+        solo_presa = subito and subito >= max([VAL[t] for _, t in persi], default=0)
+        grossi = [(s, t) for s, t in ber if t == chess.KING or VAL[t] >= 3]
+        stesso = {orig_s for orig_s, _ in ber if orig_s in cadono and any(k.from_square == m.to_square and k.to_square == orig_s for k in mosse[i + 2::2])}
+        doppio = len(grossi) >= 2 and any(s in cadono for s, _ in grossi) or len(ber) >= 2 and grossi and stesso
+        # 1. forchetta: due bersagli, e uno cade (o per salvarli si da' un pezzo in cambio dell'attaccante)
+        if doppio and not solo_presa:
+            if len(grossi) >= 2: ber = grossi
+            cade = next(((s, t) for s, t in ber if s in cadono), None)
+            testo = f"{apre}è un attacco doppio: colpisce insieme {elenca([pezzo(t, s) for s, t in ber[:3]])}."
+            primo = ber[0]
+            if cade and cade != primo:
+                testo += f" {'Il re deve muoversi' if primo[1] == chess.KING else f'Si salva {ARTIC[primo[1]]}'} e cade {ARTIC[cade[1]]}."
+            return testo, "forchetta", i
+        # 2. scacco o attacco di scoperta
+        for s, v in q.piece_map().items():
+            if solo_presa or v.color == io or v.piece_type == chess.PAWN: continue
+            nuovi = [a for a in q.attackers(io, s) if a != m.to_square and a not in p.attackers(io, s)]
+            if nuovi and (v.piece_type == chess.KING or s in cadono):
+                cosa = "dà scacco di scoperta" if v.piece_type == chess.KING else f"scopre l'attacco {su(v.piece_type, s)}"
+                return f"{apre}{cosa}, con {pezzo(q.piece_type_at(nuovi[0]), nuovi[0])}.", "attacco di scoperta", i
+        # 3. infilata: il pezzo davanti si sposta e cade quello dietro
+        for s, t in ber if not solo_presa else []:
+            d = dietro(q, m.to_square, s)
+            if d is not None and q.color_at(d) != io and d in cadono and (t == chess.KING or VAL[t] >= VAL[q.piece_type_at(d)]):
+                return f"{apre}è un'infilata: {ARTIC[t]} in {chess.square_name(s)} deve spostarsi e dietro cade {pezzo(q.piece_type_at(d), d)}.", "infilata", i
+        # 4. toglie di mezzo un difensore
+        if p.is_capture(m) and not p.is_en_passant(m) and not solo_presa:
+            difesi = p.attacks(m.to_square)
+            for s, t in persi:
+                if s is not None and s in difesi and s != m.to_square and q.piece_at(s) and q.color_at(s) != io and VAL[t] >= 1 and not q.attackers(not io, s):
+                    return f"{apre}elimina il pezzo che difendeva {pezzo(t, s)}.", "difensore eliminato", i
+        # 5. pezzo che si vince subito con gli scambi
+        if p.is_capture(m) and not p.is_en_passant(m):
+            s, t = m.to_square, p.piece_type_at(m.to_square)
+            if see(p, s) >= 1 and VAL[t] >= 1:
+                att, dif = len(p.attackers(io, s)), len(p.attackers(not io, s))
+                legali = [k for k in q.generate_legal_captures(chess.BB_ALL, chess.BB_SQUARES[s])]
+                fermo = next((a for a in p.attackers(not io, s) if p.is_pinned(not io, a)), None)
+                if not dif: perche = f"non {'la' if t in FEMM else 'lo'} difende nessuno"
+                elif fermo is not None and not legali: perche = f"{pezzo(p.piece_type_at(fermo), fermo)} che {'la' if t in FEMM else 'lo'} difende è inchiodat{o(p.piece_type_at(fermo))} al re"
+                elif VAL[t] > VAL[p.piece_type_at(m.from_square)]: perche = f"vale più {'del' if p.piece_type_at(m.from_square) not in FEMM | {chess.BISHOP} else 'dell' + chr(39) if p.piece_type_at(m.from_square) == chess.BISHOP else 'della '}{' ' if p.piece_type_at(m.from_square) not in FEMM | {chess.BISHOP} else ''}{NOME[p.piece_type_at(m.from_square)]} che {'la' if t in FEMM else 'lo'} attacca"
+                elif att <= dif: perche = "a forza di scambi in quella casa si vince materiale"
+                else: perche = f"è attaccat{o(t)} {att} volte e difes{o(t)} {dif}"
+                if i == 0: dire = (f"{maiusc(ARTIC[t])}{' avversari' + o(t) if lui else ''} in {chess.square_name(s)} {'era' if lui else 'è'} in presa: {perche}.", "pezzo in presa", i)
+                else: dire = (f"Dopo {linea_san(b, pv, i)} resta in presa {pezzo(t, s)}: {perche}.", "pezzo in presa", i)
+                # se piu' avanti cade qualcosa di piu' grosso, il motivo vero e' quello
+                if solo_presa: return dire
+                riserva = riserva or dire
+        # 6. pezzo inchiodato o senza case
+        for s, t in ber:
+            if t not in (chess.KING, chess.PAWN) and s in cadono and q.is_pinned(not io, s):
+                return f"{apre}attacca {pezzo(t, s)}, che è inchiodat{o(t)} al re e non può scappare.", "inchiodatura", i
+        for s, t in ber:
+            if t != chess.KING and s in cadono and (not passa(q) or see(passa(q), s) >= 1) and intrappolato(q, s):
+                return f"{apre}intrappola {pezzo(t, s)}: non ha più case sicure.", "pezzo intrappolato", i
+        # 7. scacco che costa un pezzo
+        if q.is_check() and persi and VAL[persi[0][1]] >= 3 and i + 3 > len(mosse) - 3:
+            return f"{apre}dà scacco, e per pararlo cade {ARTIC[persi[0][1]]}.", "scacco intermedio", i
+        # 8. minaccia semplice che poi si realizza
+        for s, t in ber:
+            if t != chess.KING and s in cadono: return f"{apre}attacca {pezzo(t, s)}, che non si salva.", "minaccia non vista", i
+        p.push(m)
+    return riserva
+
+def origine(x, s):
+    """Perche' il mio pezzo in s e' in presa adesso: cosa c'entra la mossa giocata."""
+    a, m, nemico = x.dopo, x.mossa, not x.io
+    t = a.piece_type_at(s)
+    if s == m.to_square: return "L'hai appena portat%s lì." % o(t), "pezzo in presa"
+    if m.from_square in x.prima.attackers(x.io, s) and m.to_square not in a.attackers(x.io, s):
+        return f"Lo difendeva {ARTIC[x.prima.piece_type_at(m.from_square)]} che hai mosso.".replace("Lo", "La" if t in FEMM else "Lo"), "difesa tolta"
+    fermo = passa(x.prima)
+    if fermo and x.prima.piece_at(s) and see(fermo, s) >= 1: return f"Era già attaccat{o(t)} prima e andava salvat{o(t)}.", "minaccia ignorata"
+    if set(a.attackers(nemico, s)) - set(x.prima.attackers(nemico, s)): return "La tua mossa ha aperto la linea.", "linea aperta"
+    return "", "pezzo in presa"
+
 def r_materiale(x):
-    """Perdita di materiale nella variante, con la causa."""
+    """Materiale perso o mancato, con il motivo tattico che lo spiega."""
+    if not x.risposta: return []
     gioc, catture, n = bilancio(x.prima, [x.mossa] + x.risposta, x.io)
     best, cat_best, nb = bilancio(x.prima, x.migliore, x.io)
-    if best - gioc < 1 or not x.risposta: return []
-    # Il materiale nella variante conta solo se la valutazione lo conferma: spesso e' un
-    # sacrificio con compenso, o un regalo che l'avversario non e' obbligato a fare.
-    lp, ld = x.linee_prima[0], x.linee_dopo[0]
-    if lp["cp"] is not None and ld["cp"] is not None and lp["cp"] + ld["cp"] < 70 * (best - gioc): return []
-    if gioc >= 0 or best >= 1 and gioc > -2:
-        if best < 1: return []
+    scarto, cp = best - gioc, perdita(x)
+    # Il materiale conta solo se la valutazione lo conferma: spesso e' un sacrificio con compenso,
+    # o un regalo che l'avversario non e' obbligato a fare.
+    conferma = lambda k: cp is None or cp >= min(250, 50 * k)
+    out, r0, a = [], x.risposta[0], x.dopo
+    if scarto >= 1 and conferma(scarto) and gioc <= -1:
+        persi, presi = scambio(catture, x.io)
+        if persi:
+            t = tattica(a, x.risposta, n - 1, "io")
+            causa, tag = (t[0], t[1]) if t else ("", "tattica")
+            if not t and r0.to_square == x.mossa.to_square and x.prima.is_capture(x.mossa): causa, tag = "Chi cattura viene ripreso, e quello che ottieni non basta.", "scambio sbagliato"
+            if t and t[1] == "pezzo in presa" and t[2] == 0:
+                extra, tag = origine(x, r0.to_square); causa += " " + extra if extra else ""
+            # un pedone perso in fondo alla variante non spiega davvero l'errore
+            lontano = max(VAL[k] for k in persi) == 1 and (t[2] > 2 if t else n > 4) and (cp or 0) < 250
+            out.append(Motivo(tag, (causa + " " if causa else "") + f"{frase_scambio(persi, presi)}: {linea_san(a, x.risposta, max(1, n - 1))}.", not lontano, 36 if lontano else 80 + scarto))
+    # un pezzo che la risposta prende subito, anche se la variante poi si complica
+    if not any(k.peso >= 70 for k in out) and a.is_capture(r0) and not a.is_en_passant(r0) and conferma(1):
+        s, g = r0.to_square, see(a, r0.to_square)
+        mio = catturato(x.prima, x.mossa)
+        if g - (VAL[mio] if mio else 0) >= 1 or g >= 1 and scarto >= 1:
+            t = tattica(a, x.risposta, 1, "io")
+            if t:
+                extra, tag = origine(x, s)
+                out.append(Motivo(tag, f"{t[0]} {extra} {maiusc(rif(a, r0))} {'lo' if a.piece_type_at(s) not in FEMM else 'la'} vince.".replace("  ", " "), True, 72 + g))
+    if scarto >= 1 and best >= 1 and conferma(scarto) and (gioc > -2 or not out) and (max(VAL[k] for k in (scambio(cat_best, x.io)[1] or [chess.PAWN])) > 1 or nb <= 5):
         persi, presi = scambio(cat_best, x.io)
-        # dal punto di vista di chi guadagna
-        if not presi: return []
-        testo = f"Potevi guadagnare {nomi_pezzi(presi)}" + (f" per {nomi_pezzi(persi)}" if persi else "")
-        return [Motivo("occasione mancata", f"{testo}: {linea_san(x.prima, x.migliore, nb)}.", True, 70 + best)]
-    persi, presi = scambio(catture, x.io)
-    if not persi: return []
-    fine = f"{frase_scambio(persi, presi)}: {linea_san(x.dopo, x.risposta, max(1, n - 1))}."
-    causa, tag = causa_tattica(x, catture, persi)
-    return [Motivo(tag, (causa + " " if causa else "") + fine, True, 80 + (best - gioc))]
-
-def causa_tattica(x, catture, persi):
-    a, r0 = x.dopo, x.risposta[0]
-    nemico = not x.io
-    dopo_r0 = a.copy(stack=False); dopo_r0.push(r0)
-    prese = [m.to_square for lato, _, m in catture if lato == nemico]
-    # forchetta: la risposta attacca due bersagli e poi ne prende uno
-    attaccante = dopo_r0.piece_at(r0.to_square)
-    bersagli = []
-    for s in dopo_r0.attacks(r0.to_square):
-        p = dopo_r0.piece_at(s)
-        if p and p.color == x.io and (p.piece_type == chess.KING or VAL[p.piece_type] > VAL[attaccante.piece_type]
-                                      or (VAL[p.piece_type] >= 3 and not dopo_r0.attackers(x.io, s))):
-            bersagli.append((s, p.piece_type))
-    poi = [m.to_square for m in x.risposta[2:5:2] if m.from_square == r0.to_square]
-    if len(bersagli) >= 2 and any(s in poi for s, _ in bersagli):
-        el = " e ".join(pezzo(t, s) for s, t in sorted(bersagli, key=lambda k: -(VAL[k[1]] or 99))[:2])
-        return f"{rif(a, r0)} è un attacco doppio: colpisce {el}.", "forchetta"
-    if a.is_capture(r0) and not a.is_en_passant(r0):
-        s, p = r0.to_square, a.piece_type_at(r0.to_square)
-        # la causa deve coincidere con cio' che si perde davvero nella variante
-        if VAL[p] not in {VAL[t] for t in persi}: return "", "tattica"
-        if s == x.mossa.to_square:
-            if x.prima.is_capture(x.mossa) and VAL[p] > VAL[catturato(x.prima, x.mossa)]:
-                return f"La cattura in {chess.square_name(s)} non funziona: il pezzo viene ripreso.", "scambio sbagliato"
-            if not a.attackers(x.io, s): return f"{maiusc(pezzo(p, s))} finisce in presa e nessuno lo difende.".replace("lo difende", "la difende" if p in FEMM else "lo difende"), "pezzo in presa"
-            return f"{maiusc(pezzo(p, s))} finisce sotto attacco.", "pezzo in presa"
-        if x.mossa.from_square in x.prima.attackers(x.io, s) and x.mossa.to_square not in a.attackers(x.io, s):
-            return f"Muovendo {ARTIC[x.prima.piece_type_at(x.mossa.from_square)]} togli una difesa a{articola(p)} in {chess.square_name(s)}.", "difesa tolta"
-        if x.prima.attackers(nemico, s):
-            if a.is_pinned(x.io, s): return f"{maiusc(pezzo(p, s))} è inchiodat{'a' if p in FEMM else 'o'} al re.", "inchiodatura"
-            return f"{maiusc(pezzo(p, s))} era già sotto attacco e la mossa non risolve il problema.", "minaccia ignorata"
-        return f"La mossa apre una linea verso {pezzo(p, s)}.", "linea aperta"
-    for s in prese:
-        p = a.piece_at(s)
-        if p and p.color == x.io and VAL[p.piece_type] in {VAL[t] for t in persi}:
-            if dopo_r0.is_pinned(x.io, s) : return f"Dopo {rif(a, r0)} {pezzo(p.piece_type, s)} è inchiodat{'a' if p.piece_type in FEMM else 'o'} al re.", "inchiodatura"
-            if p.piece_type != chess.PAWN or s in dopo_r0.attacks(r0.to_square):
-                return f"Dopo {rif(a, r0)} {pezzo(p.piece_type, s)} è in pericolo.", "minaccia non vista"
-    return "", "tattica"
+        t = tattica(x.prima, x.migliore, nb, "lui")
+        if presi and (t and t[2] <= 2 or x.prima.is_capture(x.migliore[0])):
+            guad = f"Potevi guadagnare {nomi_pezzi(presi)}" + (f" in cambio di {nomi_pezzi(persi)}" if persi else "")
+            out.append(Motivo("occasione mancata", (t[0] + " " if t else "") + f"{guad}: {linea_san(x.prima, x.migliore, nb)}.", True, (90 if best >= 2 and gioc > -2 else 71) + best))
+    return out
 
 def articola(p): return {"il": "l ", "la": "lla ", "l'": "ll'"}[ARTIC[p][:2]] + NOME[p]
+
+def r_minaccia(x):
+    """La risposta non vince materiale ma attacca qualcosa, e ti costringe a reagire."""
+    if not x.risposta: return []
+    a, r0 = x.dopo, x.risposta[0]
+    q = a.copy(stack=False); q.push(r0)
+    ber = [(s, t) for s, t in bersagli(q, r0.to_square) if t != chess.KING and VAL[t] >= (1 if q.is_check() else 3)]
+    if not ber: return []
+    s, t = ber[0]
+    poi = x.risposta[1] if len(x.risposta) > 1 else None
+    if a.is_capture(r0) and (poi is None or poi.to_square == r0.to_square or not any(poi.from_square == c for c, _ in ber)): return []
+    reagisce = poi is not None and any(poi.from_square == c for c, _ in ber)
+    if len(ber) > 1: testo = f"{rif(a, r0)} attacca insieme {elenca([pezzo(k, c) for c, k in ber[:3]])}."
+    elif s == x.mossa.to_square: testo = f"{rif(a, r0)} attacca subito {pezzo(t, s)}, che hai appena mosso e devi spostare di nuovo."
+    else: testo = f"{rif(a, r0)} attacca {pezzo(t, s)} e ti fa perdere tempo." if reagisce else f"{rif(a, r0)} attacca {pezzo(t, s)}."
+    return [Motivo("tempo perso" if s == x.mossa.to_square else "minaccia non vista", testo, reagisce or len(ber) > 1, 47 if reagisce or len(ber) > 1 else 29)]
+
+def r_donna_presto(x):
+    b, m = x.prima, x.mossa
+    if b.piece_type_at(m.from_square) != chess.QUEEN or b.fullmove_number > 8 or sviluppo(b, x.io) < 3 or b.is_capture(m): return []
+    c = x.dopo.copy(stack=False); ancora = None
+    dove = m.to_square
+    for i, k in enumerate(x.risposta[:8]):
+        if k.from_square == dove and i % 2: ancora = i; break
+        c.push(k)
+    testo = "Porti fuori la donna troppo presto: l'avversario sviluppa i suoi pezzi attaccandola."
+    if ancora: testo += f" Infatti deve già muoversi di nuovo: {linea_san(x.dopo, x.risposta, ancora + 1)}."
+    return [Motivo("donna fuori presto", testo, bool(ancora), 46)]
+
+def r_centro(x):
+    b, m = x.prima, x.migliore[0]
+    if b.fullmove_number > 12 or b.piece_type_at(m.from_square) != chess.PAWN or b.is_capture(m): return []
+    if m.to_square not in (chess.D4, chess.E4, chess.D5, chess.E5): return []
+    d = b.copy(stack=False); d.push(m)
+    sotto = [s for s in d.attacks(m.to_square) if d.piece_at(s) and d.color_at(s) != x.io]
+    coda = f", attaccando {elenca([pezzo(d.piece_type_at(s), s) for s in sotto])}" if sotto else ""
+    return [Motivo("centro", f"Era il momento di giocare al centro con {rif(b, m)}{coda}.", False, 31)]
+
+def r_cambio(x):
+    """La migliore era un cambio alla pari che rovina i pedoni avversari, o e' meglio cambiare subito."""
+    b, m = x.prima, x.migliore[0]
+    if not b.is_capture(m) or b.is_en_passant(m) or len(x.migliore) < 2 or x.migliore[1].to_square != m.to_square: return []
+    if abs(VAL[b.piece_type_at(m.to_square)] - VAL[b.piece_type_at(m.from_square)]) > 0 or VAL[b.piece_type_at(m.from_square)] < 3: return []
+    d = b.copy(stack=False); d.push(m); d.push(x.migliore[1])
+    rotti = len(doppiati(d, not x.io) - doppiati(b, not x.io))
+    testo = f"Era meglio cambiare i pezzi: {linea_san(b, x.migliore, 2)}" + (", lasciando all'avversario i pedoni doppiati." if rotti else ".")
+    return [Motivo("cambio mancato", testo, bool(rotti), 41 if rotti else 27)]
 
 def r_pedone_indebolito(x):
     """Un pedone perde l'unico sostegno di pedone."""
@@ -280,18 +462,7 @@ def r_sviluppo(x):
     if not altre: return []
     re = " e il re è ancora al centro" if x.dopo.king(x.io) == (chess.E1 if x.io else chess.E8) else ""
     return [Motivo("sviluppo", f"Hai ancora {fermi} pezzi leggeri fermi{re}: era meglio sviluppare, per esempio con {rif(x.prima, altre[0])}.",
-                   x.migliore[0] in altre, 42 if x.migliore[0] in altre else 30)]
-
-def r_tempo(x):
-    """La risposta attacca con un pezzo di minor valore il pezzo appena mosso."""
-    if not x.risposta: return []
-    r0, s = x.risposta[0], x.mossa.to_square
-    p = x.dopo.piece_type_at(s)
-    att = x.dopo.piece_type_at(r0.from_square)
-    if p in (chess.PAWN, chess.KING) or x.dopo.is_capture(r0) or VAL[att] >= VAL[p]: return []
-    b = x.dopo.copy(stack=False); b.push(r0)
-    if s not in b.attacks(r0.to_square): return []
-    return [Motivo("tempo perso", f"{rif(x.dopo, r0)} attacca subito {pezzo(p, s)}, che deve muoversi di nuovo.", True, 44)]
+                   x.migliore[0] in altre, 24 if x.migliore[0] in altre else 18)]
 
 def r_struttura(x):
     out = []
@@ -309,7 +480,8 @@ def r_promozione(x):
     b = x.dopo.copy(stack=False)
     for m in x.risposta[:10]:
         if m.promotion and b.turn != x.io:
-            return [Motivo("promozione", f"Il pedone avversario arriva a promozione: {linea_san(x.dopo, x.risposta, 10)}.", True, 75)]
+            subito = m in x.risposta[:3]
+            return [Motivo("promozione", f"Il pedone avversario arriva a promozione: {linea_san(x.dopo, x.risposta, 3 if subito else 10)}.", True, 90 if subito else 75)]
         b.push(m)
     return []
 
@@ -328,17 +500,35 @@ def r_scambi_sotto(x):
     if VAL[x.prima.piece_type_at(x.mossa.from_square)] < 3 or not x.risposta or x.risposta[0].to_square != x.mossa.to_square: return []
     return [Motivo("scambi in svantaggio", "Sei sotto di materiale: scambiare pezzi di solito aiuta chi è avanti.", False, 32)]
 
-REGOLE = [r_matto, r_materiale, r_promozione, r_pedone_indebolito, r_tempo, r_re_inseguito, r_sviluppo, r_arrocco_perso,
-          r_scudo_re, r_struttura, r_scambi_sotto]
+REGOLE = [r_matto, r_materiale, r_promozione, r_minaccia, r_donna_presto, r_pedone_indebolito, r_re_inseguito,
+          r_cambio, r_arrocco_perso, r_scudo_re, r_struttura, r_scambi_sotto, r_centro, r_sviluppo]
 
+
+def situazione(l):
+    """La valutazione a parole, per chi muove."""
+    if l.get("mate") is not None: return "vinta" if l["mate"] > 0 else "persa"
+    c = l["cp"]
+    for soglia, nome in ((500, "vinta"), (200, "molto migliore"), (80, "un po' migliore")):
+        if c >= soglia: return nome
+        if c <= -soglia: return {"vinta": "persa", "molto migliore": "molto peggiore", "un po' migliore": "un po' peggiore"}[nome]
+    return "pari"
+
+def conseguenza(x):
+    """Cosa cambia in concreto: sempre vero, anche quando manca il perche'."""
+    if not x.linee_dopo: return ""
+    l = x.linee_dopo[0]
+    prima = situazione(x.linee_prima[0])
+    dopo = situazione({"cp": None if l["cp"] is None else -l["cp"], "mate": None if l.get("mate") is None else -l["mate"]})
+    return f"La tua posizione passa da {prima} a {dopo}." if prima != dopo else f"La tua posizione resta {dopo}, ma perdi terreno."
 
 def spiega(x):
-    """I motivi più importanti, al massimo tre. Con matto o materiale in gioco il resto è rumore."""
+    """I motivi piu' importanti, al massimo tre. Con matto o materiale in gioco il resto e' rumore."""
     motivi = sorted((m for r in REGOLE for m in r(x)), key=lambda m: -m.peso)
     if motivi and motivi[0].peso >= 70: motivi = [m for m in motivi if m.peso >= 70][:2]
+    elif any(m.certo and m.peso >= 40 for m in motivi): motivi = [m for m in motivi if m.peso >= 26]
     if not motivi:
         seguito = f" La risposta più forte è {linea_san(x.dopo, x.risposta)}." if x.risposta else ""
-        motivi = [Motivo("non chiaro", "Le regole non trovano un motivo chiaro." + seguito, False, 0)]
+        motivi = [Motivo("non chiaro", f"{conseguenza(x)} Non c'è un motivo tattico evidente.{seguito}".strip(), False, 0)]
     return motivi[:3]
 
 
